@@ -1,0 +1,62 @@
+/* Design tokens. Every colour, size and radius in the app comes from here. */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg: #0d0f13;
+  --surface-1: #14171d;
+  --surface-2: #1a1e26;
+  --surface-3: #232833;
+  --border: #2a303c;
+  --border-strong: #3a4252;
+
+  /* Text */
+  --text: #e8eaee;
+  --text-muted: #9aa3b2;
+  --text-faint: #6b7483;
+
+  /* Brand */
+  --accent: #6b93ff;
+  --accent-strong: #4f7cf7;
+  --accent-soft: rgba(107, 147, 255, 0.14);
+
+  /* Clip and job states. Orange and yellow follow the studio's convention. */
+  --state-untouched: #5d6676;
+  --state-marked: #f28c38;
+  --state-queued: #e6c34a;
+  --state-processing: #4f9cf9;
+  --state-review: #a78bfa;
+  --state-approved: #3ecf8e;
+  --state-rejected: #f472b6;
+  --state-failed: #ef5d5d;
+
+  /* Evidence labels */
+  --evidence-fact: #3ecf8e;
+  --evidence-reported: #4f9cf9;
+  --evidence-proposal: #f28c38;
+  --evidence-plan: #9aa3b2;
+
+  /* Type */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --text-xs: 11px;
+  --text-sm: 12.5px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 28px;
+
+  /* Space and shape */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --transition: 140ms ease;
+}

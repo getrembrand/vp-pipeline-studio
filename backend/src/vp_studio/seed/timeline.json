@@ -1,0 +1,180 @@
+{
+  "id": "tl_bpjs_eps2",
+  "name": "BPJS EPS 2 - Rumah Bekasi - Offline edit",
+  "fps": 25,
+  "clips": [
+    {
+      "id": "clip_01",
+      "name": "B_B001_0004",
+      "set_name": "Rumah Bekasi (night)",
+      "scene": "street_night",
+      "camera": "B",
+      "start_frame": 90000,
+      "frame_count": 125,
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "colourspace": "Rec.709",
+      "codec": "Apple ProRes 422 HQ",
+      "bit_depth": 10,
+      "source_path": "/mnt/nas/rushes/RumahBekasi/BPJS_EPS2/B_B001_0004.mov",
+      "unreal_take": "Bekasi_Exterior/Bekasi_House_EXT_Night/B001_0004",
+      "stills": {
+        "lumen": "/media/bekasi/shot38/lumen.jpg",
+        "keyframe_path_traced": "/media/bekasi/shot38/keyframe_path_traced.jpg",
+        "keyframe_image_lora": "/media/bekasi/shot38/keyframe_image_lora.jpg",
+        "result_path_traced": "/media/bekasi/shot38/result_path_traced.jpg",
+        "result_image_lora": "/media/bekasi/shot38/result_image_lora.jpg",
+        "stage": "/media/bekasi/shot38/stage.jpg",
+        "comp_v1": "/media/bekasi/shot38/comp_v1.jpg",
+        "comp_v2": "/media/bekasi/shot38/comp_v2.jpg"
+      },
+      "stills_source": "Rembrand 12-Clip Comparison (7 Nov 2026), Response_Feedback deck (10 Nov 2026) and Round 105 deck (16 Nov 2026)",
+      "videos": {
+        "comp_v1": "/media/bekasi/shot38/comp_v1.mp4",
+        "comp_v2": "/media/bekasi/shot38/comp_v2.mp4"
+      },
+      "videos_source": "Test clip: one still from the decks, held for the shot's length with a frame counter. Not footage.",
+      "reported_quality": {
+        "metric": "LPIPS against the path-traced render, clip mean",
+        "source": "Rembrand 12-Clip Comparison (7 Nov 2026)",
+        "lumen": 0.206,
+        "by_keyframe": {
+          "path_traced": 0.049,
+          "image_lora": 0.097
+        }
+      }
+    },
+    {
+      "id": "clip_02",
+      "name": "B_B001_0014",
+      "set_name": "Rumah Bekasi (night)",
+      "scene": "street_night",
+      "camera": "B",
+      "start_frame": 90125,
+      "frame_count": 125,
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "colourspace": "Rec.709",
+      "codec": "Apple ProRes 422 HQ",
+      "bit_depth": 10,
+      "source_path": "/mnt/nas/rushes/RumahBekasi/BPJS_EPS2/B_B001_0014.mov",
+      "unreal_take": "Bekasi_Exterior/Bekasi_House_EXT_Night/B001_0014",
+      "stills": {
+        "comp_v1": "/media/bekasi/b001_0014/comp_v1.jpg",
+        "comp_v2": "/media/bekasi/b001_0014/comp_v2.jpg"
+      },
+      "stills_source": "Response_Feedback deck (10 Nov 2026)",
+      "videos": {
+        "comp_v1": "/media/bekasi/b001_0014/comp_v1.mp4",
+        "comp_v2": "/media/bekasi/b001_0014/comp_v2.mp4"
+      },
+      "videos_source": "Test clip: one still from the decks, held for the shot's length with a frame counter. Not footage.",
+      "status": "marked"
+    },
+    {
+      "id": "clip_03",
+      "name": "B_B001_0017",
+      "set_name": "Rumah Bekasi (night)",
+      "scene": "street_night",
+      "camera": "B",
+      "start_frame": 90250,
+      "frame_count": 125,
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "colourspace": "Rec.709",
+      "codec": "Apple ProRes 422 HQ",
+      "bit_depth": 10,
+      "source_path": "/mnt/nas/rushes/RumahBekasi/BPJS_EPS2/B_B001_0017.mov",
+      "unreal_take": "Bekasi_Exterior/Bekasi_House_EXT_Night/B001_0017",
+      "stills": {
+        "comp_v1": "/media/bekasi/b001_0017/comp_v1.jpg",
+        "comp_v2": "/media/bekasi/b001_0017/comp_v2.jpg"
+      },
+      "stills_source": "Response_Feedback deck (10 Nov 2026)",
+      "videos": {
+        "comp_v1": "/media/bekasi/b001_0017/comp_v1.mp4",
+        "comp_v2": "/media/bekasi/b001_0017/comp_v2.mp4"
+      },
+      "videos_source": "Test clip: one still from the decks, held for the shot's length with a frame counter. Not footage."
+    },
+    {
+      "id": "clip_04",
+      "name": "B_B002_0004",
+      "set_name": "Rumah Bekasi (day)",
+      "scene": "villa_day",
+      "camera": "B",
+      "start_frame": 90375,
+      "frame_count": 125,
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "colourspace": "Rec.709",
+      "codec": "Apple ProRes 422 HQ",
+      "bit_depth": 10,
+      "source_path": "/mnt/nas/rushes/RumahBekasi/BPJS_EPS2/B_B002_0004.mov",
+      "unreal_take": "Bekasi_Exterior/Bekasi_House_EXT/B002_0004",
+      "stills": {
+        "lumen": "/media/bekasi/shot42/lumen.jpg",
+        "keyframe_path_traced": "/media/bekasi/shot42/keyframe_path_traced.jpg",
+        "keyframe_image_lora": "/media/bekasi/shot42/keyframe_image_lora.jpg",
+        "result_path_traced": "/media/bekasi/shot42/result_path_traced.jpg",
+        "result_image_lora": "/media/bekasi/shot42/result_image_lora.jpg",
+        "stage": "/media/bekasi/shot42/stage.jpg"
+      },
+      "stills_source": "Rembrand 12-Clip Comparison (7 Nov 2026) and Round 105 deck (16 Nov 2026)",
+      "status": "marked",
+      "reported_quality": {
+        "metric": "LPIPS against the path-traced render, clip mean",
+        "source": "Rembrand 12-Clip Comparison (7 Nov 2026)",
+        "lumen": 0.147,
+        "by_keyframe": {
+          "path_traced": 0.06,
+          "image_lora": 0.09
+        }
+      }
+    },
+    {
+      "id": "clip_05",
+      "name": "A_A002_0024",
+      "set_name": "Rumah Bekasi (day)",
+      "scene": "villa_day",
+      "camera": "A",
+      "start_frame": 90500,
+      "frame_count": 125,
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "colourspace": "Rec.709",
+      "codec": "Apple ProRes 422 HQ",
+      "bit_depth": 10,
+      "source_path": "/mnt/nas/rushes/RumahBekasi/BPJS_EPS2/A_A002_0024.mov",
+      "unreal_take": "Bekasi_Exterior/Bekasi_House_EXT/A002_0024",
+      "stills": {
+        "lumen": "/media/bekasi/shot45/lumen.jpg",
+        "keyframe_path_traced": "/media/bekasi/shot45/keyframe_path_traced.jpg",
+        "keyframe_image_lora": "/media/bekasi/shot45/keyframe_image_lora.jpg",
+        "result_path_traced": "/media/bekasi/shot45/result_path_traced.jpg",
+        "result_image_lora": "/media/bekasi/shot45/result_image_lora.jpg",
+        "stage": "/media/bekasi/shot45/stage.jpg"
+      },
+      "stills_source": "Rembrand 12-Clip Comparison (7 Nov 2026) and Round 105 deck (16 Nov 2026)",
+      "reported_quality": {
+        "metric": "LPIPS against the path-traced render, clip mean",
+        "source": "Rembrand 12-Clip Comparison (7 Nov 2026)",
+        "lumen": 0.206,
+        "by_keyframe": {
+          "path_traced": 0.072,
+          "image_lora": 0.104
+        }
+      }
+    }
+  ]
+}

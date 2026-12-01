@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VP Pipeline Studio: the ten stages on two Rumah Bekasi shots</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  /* Colours, type and proportions follow the Rembrand decks in doc/ (27 Oct update, 10 Nov response). */
+  :root {
+    --bg: #faf7fd;
+    --surface: #ffffff;
+    --surface-2: #f1ebf8;
+    --border: #d9cfe8;
+    --text: #1a0e2e;
+    --muted: #4a3d5e;
+    --faint: #7b6d92;
+    --accent: #b51686;    /* Rembrand magenta: labels and numbers */
+    --resolve: #7f19c2;   /* Rembrand purple: steps inside DaVinci Resolve */
+    --backstage: #0f766e; /* steps behind the scenes */
+    --orange: #b45309;
+    --yellow: #b45309;
+    --blue: #b51686;
+    --green: #15803d;
+    --pink: #be123c;
+    --red: #be123c;
+    --title-from: #1a0b2e;
+    --title-to: #4b2f95;
+    --sans: "Montserrat", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0f0719; color: var(--text); font-family: var(--sans); }
+  body { overflow: hidden; }
+  h1, h2, h3, p, ul, ol { margin: 0; }
+  ul, ol { padding: 0; list-style: none; }
+
+  /* ---------- Stage: a fixed 1280x720 canvas scaled to fit the window ---------- */
+  #stage {
+    position: absolute; top: 50%; left: 50%;
+    width: 1280px; height: 720px;
+    transform-origin: center; transform: translate(-50%, -50%) scale(var(--scale, 1));
+  }
+  .slide {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    padding: 56px 64px 48px;
+    background: var(--bg);
+    overflow: hidden;
+  }
+  .slide.active { display: flex; }
+
+  /* ---------- Type ---------- */
+  .eyebrow { color: var(--accent); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+  h1 { font-size: 54px; line-height: 1.12; font-weight: 700; }
+  h2 { font-size: 29px; line-height: 1.18; font-weight: 700; margin-top: 8px; }
+  .lead { color: var(--muted); font-size: 16px; line-height: 1.5; max-width: 980px; margin-top: 14px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .source { margin-top: auto; padding-top: 14px; color: var(--faint); font-size: 11px; }
+  strong { color: var(--text); font-weight: 600; }
+
+  /* ---------- Chrome: counter, progress, hint ---------- */
+  #progress { position: fixed; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width 200ms ease; z-index: 5; }
+  #counter { position: absolute; right: 64px; bottom: 22px; color: var(--faint); font-size: 12.5px; font-family: var(--mono); }
+  #hint { position: fixed; left: 16px; bottom: 12px; color: #7b6d92; font-size: 12px; z-index: 5; }
+
+  /* ---------- Shared pieces ---------- */
+  .tag {
+    display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: 12px;
+    background: color-mix(in srgb, var(--tone, var(--muted)) 17%, transparent); color: var(--tone, var(--muted));
+    font-size: 12px; font-weight: 600; white-space: nowrap;
+  }
+  .tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .fact { --tone: var(--green); } .reported { --tone: var(--blue); }
+  .proposal { --tone: var(--orange); } .plan { --tone: var(--muted); }
+  .card { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 22px 24px; box-shadow: 0 1px 3px rgba(26, 14, 46, 0.08); }
+  .grid { display: grid; gap: 18px; margin-top: 30px; }
+  .cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .card h3 { font-size: 17px; font-weight: 700; }
+  .card p { color: var(--muted); font-size: 13.5px; line-height: 1.55; margin-top: 8px; }
+  .card .big { font-size: 44px; line-height: 1.1; font-weight: 700; color: var(--accent); margin: 0 0 6px; }
+  .card .idx { color: var(--accent); font-size: 12px; font-weight: 700; margin: 0 0 8px; }
+
+  /* ---------- Title slide ---------- */
+  .title { justify-content: center; padding-left: 86px; background: linear-gradient(135deg, var(--title-from), var(--title-to)); }
+  .title .eyebrow { color: #f59ad0; }
+  .title h1 { color: #fff; max-width: 1000px; margin-top: 14px; }
+  .title .lead { color: #d9cfe8; font-size: 20px; max-width: 900px; margin-top: 20px; }
+  .title .meta { position: absolute; left: 86px; bottom: 44px; color: #b9abd0; font-size: 13px; }
+
+  /* ---------- Whisper flow diagram ---------- */
+  .lanes { display: flex; flex-direction: column; gap: 16px; margin-top: 30px; }
+  .lane { display: grid; grid-template-columns: 150px repeat(3, 1fr); gap: 14px; align-items: stretch; }
+  .lane-name { display: flex; align-items: center; color: var(--tone); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .box { position: relative; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 16px 18px; box-shadow: 0 1px 3px rgba(26, 14, 46, 0.08); }
+  .box b { display: block; font-size: 15.5px; font-weight: 700; padding-right: 22px; }
+  .box span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.45; margin-top: 5px; }
+  .box .num { position: absolute; top: 10px; right: 12px; color: var(--tone); font-family: var(--mono); font-size: 12px; font-weight: 700; margin: 0; }
+  .box:not(:last-child)::after { content: "→"; position: absolute; right: -13px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 14px; z-index: 1; }
+  .in-resolve { --tone: var(--resolve); } .backstage { --tone: var(--backstage); }
+  .dash { margin-top: 18px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--muted); font-size: 13.5px; }
+  .box .app { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--text); font-size: 12.5px; }
+  .box .app em { font-style: normal; color: var(--accent); font-weight: 600; }
+
+  /* ---------- Step slides ---------- */
+  .step { padding-top: 34px; }
+  .step-body { display: grid; grid-template-columns: 344px 1fr; gap: 34px; flex: 1; min-height: 0; margin-top: 18px; }
+  .step-text { display: flex; flex-direction: column; }
+  .step-num { color: var(--accent); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+  .step h2 { font-size: 27px; margin-top: 6px; }
+  .step ul { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+  .step li { position: relative; padding-left: 18px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .step li::before { content: ""; position: absolute; left: 0; top: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .link { margin-top: auto; padding: 13px 15px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--tone) 25%, var(--border)); background: color-mix(in srgb, var(--tone) 7%, var(--surface)); }
+  .link small { display: block; color: var(--tone); font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
+  .link p { color: var(--text); font-size: 13px; line-height: 1.45; margin-top: 5px; }
+  .shot { align-self: center; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 10px 30px rgba(26, 14, 46, 0.18); }
+  .shot .bar { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+  .shot .bar i { width: 9px; height: 9px; border-radius: 50%; background: #c9bcdd; }
+  .shot .bar span { margin-left: 10px; color: var(--faint); font-size: 11.5px; font-family: var(--mono); }
+  .shot img { display: block; width: 100%; height: auto; }
+
+  /* Mini-map: where this step sits in Whisper's nine-box flow */
+  .minimap { display: flex; align-items: center; gap: 5px; }
+  .minimap .seg { display: flex; gap: 4px; padding: 4px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
+  .minimap .dot { width: 26px; height: 20px; border-radius: 4px; background: var(--surface-2); color: var(--faint); font-family: var(--mono); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+  .minimap .dot.on { background: var(--tone); color: #fff; }
+  .minimap .label { color: var(--faint); font-size: 10.5px; font-weight: 700; text-transform: uppercase; margin-right: 8px; }
+  .minimap .extra { margin-left: 6px; padding: 0 10px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--faint); font-size: 11px; font-weight: 600; display: grid; place-items: center; }
+  .minimap .extra.on { border-color: var(--yellow); color: var(--yellow); background: color-mix(in srgb, var(--yellow) 10%, transparent); }
+
+  /* ---------- Tables ---------- */
+  table { width: 100%; border-collapse: collapse; margin-top: 26px; font-size: 13.5px; }
+  th { text-align: left; color: var(--accent); font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 0 14px 10px; border-bottom: 1px solid var(--border); }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--border); color: var(--muted); vertical-align: top; line-height: 1.4; }
+  td:first-child { color: var(--text); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  table.dense { margin-top: 20px; font-size: 13px; }
+  table.dense td { padding: 7px 14px; }
+  .yes { color: var(--green); font-weight: 600; } .part { color: var(--yellow); font-weight: 600; } .no { color: var(--pink); font-weight: 600; } .hid { color: var(--faint); font-weight: 600; }
+  .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: var(--tone); margin-right: 8px; vertical-align: -1px; }
+
+  /* ---------- Print: one slide per landscape page ---------- */
+  @page { size: 1280px 720px; margin: 0; }
+  @media print {
+    html, body { height: auto; overflow: visible; background: var(--bg); }
+    #stage { position: static; transform: none; width: 1280px; height: auto; }
+    .slide { position: relative; display: flex; width: 1280px; height: 720px; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #progress, #hint, #counter { display: none; }
+  }
+
+  /* ---------- Ten stages ---------- */
+  .pic { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--border); border-radius: 6px; }
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 26px; }
+  .shots .card { padding: 16px; }
+  .shots .kind { color: var(--accent); font-size: 11px; font-weight: 700; text-transform: uppercase; margin-top: 14px; }
+  .shots h3 { font-family: var(--mono); font-size: 19px; margin-top: 4px; }
+  .sys-resolve { --tone: var(--resolve); } .sys-pipeline { --tone: var(--backstage); } .sys-unreal { --tone: var(--orange); } .sys-model { --tone: var(--accent); }
+  .st-fact { --tone: var(--green); } .st-reported { --tone: var(--resolve); } .st-proposal { --tone: var(--orange); } .st-plan { --tone: var(--muted); }
+  .ov { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-top: 20px; }
+  .ov .box2 { position: relative; display: flex; flex-direction: column; gap: 5px; padding: 14px 15px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  .ov .box2.optional { border: 1.5px dashed var(--orange); }
+  .ov .box2:not(:nth-child(5n))::after { content: "→"; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 14px; }
+  .ov .num { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--tone); color: #fff; font-size: 12px; font-weight: 700; }
+  .ov .opt { position: absolute; top: 14px; right: 14px; padding: 2px 8px; border-radius: 10px; background: color-mix(in srgb, var(--orange) 14%, transparent); color: var(--orange); font-size: 10px; font-weight: 700; }
+  .ov b { font-size: 13.5px; line-height: 1.25; margin-top: 6px; min-height: 34px; }
+  .ov .sys { color: var(--tone); font-size: 10.5px; font-weight: 700; }
+  .ov .tag { align-self: flex-start; height: 22px; font-size: 11px; }
+  .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 40px; margin-top: 22px; font-size: 12.5px; color: var(--muted); }
+  .legend div { display: flex; align-items: center; gap: 12px; }
+  .stage-grid { display: grid; grid-template-columns: 310px minmax(0, 1fr) 132px; gap: 20px; margin-top: 14px; align-items: start; }
+  .stage-grid h4 { margin: 14px 0 6px; color: var(--accent); font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
+  .stage-grid ul { display: flex; flex-direction: column; gap: 4px; }
+  .stage-grid li { position: relative; padding-left: 14px; color: var(--text); font-size: 13px; line-height: 1.4; }
+  .stage-grid li::before { content: ""; position: absolute; left: 0; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ui { margin: 0; }
+  .ui img { display: block; width: 100%; max-width: 100%; max-height: 400px; object-fit: contain; object-position: left top; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgba(26, 14, 46, 0.18); }
+  .ui figcaption { margin-top: 8px; color: var(--muted); font-size: 11.5px; }
+  .strip figure { margin: 0 0 10px; }
+  .strip figcaption { margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 1.25; }
+  .screens { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 18px; }
+  .screens .ui img { width: auto; max-height: 360px; }
+  .q { margin-top: auto; padding: 11px 18px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border)); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+  .q small { display: block; color: var(--accent); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+  .q p { margin-top: 3px; color: var(--text); font-size: 13px; line-height: 1.5; }
+  .desc { margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="slide title">
+    <p class="eyebrow">Virtual production · VP Pipeline Studio</p>
+    <h1>The ten stages, on two Rumah Bekasi shots</h1>
+    <p class="lead">What goes into each stage, what comes out, and what we need your decision on.</p>
+    <p class="meta">Rembrand AI   ·   30 November 2026</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">The two shots</p>
+    <h2>Every example in this deck is one of these two</h2>
+    <div class="shots">
+      <div class="card"><img class="pic" src="stages/A_A002_0024_comp_v1.jpg" alt="A_A002_0024" />
+        <p class="kind">Day · moving camera</p><h3>A_A002_0024</h3><p>Two actors by the garage, Episode 2. The camera tilts during the shot. Timecode 14:38:04:19 to 14:38:09:18.</p></div>
+      <div class="card"><img class="pic" src="stages/B_B001_0004_comp_v1.jpg" alt="B_B001_0004" />
+        <p class="kind">Night · static camera</p><h3>B_B001_0004</h3><p>Two actors and a motorbike in front of the house, Episode 1. Timecode 09:21:10:03 to 09:21:15:02.</p></div>
+    </div>
+    <p class="source">Both shots: 125 frames · 5 seconds · 25 fps · 1920x1080 · Rumah Bekasi (BPJS)</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">The whole path</p>
+    <h2>Ten stages from a marked shot to a result on V2</h2>
+    <p class="desc">Each stage is given something and hands something on. The next slides take them one at a time. Stage 7 is optional.</p>
+    <div class="ov">
+      <div class="box2 sys-resolve">
+        <span class="num">1</span>
+        <b>Read shot from Resolve</b><span class="sys">DaVinci Resolve</span><span class="tag st-fact">Fact</span>
+      </div>
+      <div class="box2 sys-pipeline">
+        <span class="num">2</span>
+        <b>Locate layers</b><span class="sys">Pipeline</span><span class="tag st-plan">Planned</span>
+      </div>
+      <div class="box2 sys-unreal">
+        <span class="num">3</span>
+        <b>Render Lumen and G-buffers</b><span class="sys">Unreal Engine</span><span class="tag st-reported">Rembrand-reported</span>
+      </div>
+      <div class="box2 sys-unreal">
+        <span class="num">4</span>
+        <b>Create keyframe</b><span class="sys">Unreal Engine</span><span class="tag st-reported">Rembrand-reported</span>
+      </div>
+      <div class="box2 sys-model">
+        <span class="num">5</span>
+        <b>Propagate look</b><span class="sys">Rembrand model</span><span class="tag st-proposal">Rembrand proposal</span>
+      </div>
+      <div class="box2 sys-pipeline">
+        <span class="num">6</span>
+        <b>Delivery checks</b><span class="sys">Pipeline</span><span class="tag st-plan">Planned</span>
+      </div>
+      <div class="box2 sys-model optional">
+        <span class="num">7</span><span class="opt">OPTIONAL</span>
+        <b>Relight foreground</b><span class="sys">Rembrand model</span><span class="tag st-proposal">Rembrand proposal</span>
+      </div>
+      <div class="box2 sys-pipeline">
+        <span class="num">8</span>
+        <b>Recomposite</b><span class="sys">Pipeline</span><span class="tag st-plan">Planned</span>
+      </div>
+      <div class="box2 sys-pipeline">
+        <span class="num">9</span>
+        <b>Quality score</b><span class="sys">Pipeline</span><span class="tag st-plan">Planned</span>
+      </div>
+      <div class="box2 sys-resolve">
+        <span class="num">10</span>
+        <b>Deliver to V2</b><span class="sys">DaVinci Resolve</span><span class="tag st-plan">Planned</span>
+      </div>
+    </div>
+    <div class="legend"><div><span class="tag st-fact">Fact</span><span>works today</span></div><div><span class="tag st-reported">Rembrand-reported</span><span>measured by Rembrand, not checked by Whisper</span></div><div><span class="tag st-proposal">Rembrand proposal</span><span>the proposed method, not accepted yet</span></div><div><span class="tag st-plan">Planned</span><span>planned, not built</span></div></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">How to follow a run</p>
+    <h2>Every stage has its own progress bar</h2>
+    <div class="screens"><figure class="ui"><img src="stages/ui_run_jobs.png" alt="Each shot has its own bar in the jobs list, and each stage below it reports when it is done." /><figcaption>Each shot has its own bar in the jobs list, and each stage below it reports when it is done.</figcaption></figure><figure class="ui"><img src="stages/ui_run_propagate.png" alt="The stage in progress shows its bar and frame count. The stages still to come list what they take in and give out." /><figcaption>The stage in progress shows its bar and frame count. The stages still to come list what they take in and give out.</figcaption></figure></div>
+    <div class="q"><small>Question for the team</small><p>Is this the level of detail you want while a shot runs?</p><p>Is anything missing from what each stage shows?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Stage 1 of 10 · DaVinci Resolve</p>
+    <h2>Read shot from Resolve</h2>
+    <p class="desc">The marked clip's timecode, frame range, resolution and source file are read from the edit.</p>
+    <div class="stage-grid">
+      <div>
+        <div class="pills"><span class="tag sys-resolve">DaVinci Resolve</span><span class="tag st-fact">Fact</span></div>
+        <h4>Goes in</h4><ul><li>The marked clip on V1 in Resolve</li></ul>
+        <h4>Comes out</h4><ul><li>Timecode and frame range</li><li>Resolution and format</li><li>Source file</li></ul>
+      </div>
+      <figure class="ui"><img src="stages/ui_stage_1.png" alt="The Read shot from Resolve stage in the app" /><figcaption>In the app: Shot, range and format read from the clip.</figcaption></figure>
+      <div class="strip"><figure><img class="pic" src="stages/A_A002_0024_comp_v1.jpg" alt="A_A002_0024 on V1, A_A002_0024" /><figcaption>A_A002_0024 on V1</figcaption></figure><figure><img class="pic" src="stages/B_B001_0004_comp_v1.jpg" alt="B_B001_0004 on V1, B_B001_0004" /><figcaption>B_B001_0004 on V1</figcaption></figure></div>
+    </div>
+    <div class="q"><small>Question for the team</small><p>How will editors mark a shot: clip colour, flag or keyword? We assume an orange clip colour.</p><p>Do we process the trimmed range only, or add handles?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Stage 2 of 10 · Pipeline</p>
+    <h2>Locate layers</h2>
+    <p class="desc">Find the plate, the matte, the Unreal take and the camera track that belong to the shot.</p>
+    <div class="stage-grid">
+      <div>
+        <div class="pills"><span class="tag sys-pipeline">Pipeline</span><span class="tag st-plan">Planned</span></div>
+        <h4>Goes in</h4><ul><li>The shot's source file</li></ul>
+        <h4>Comes out</h4><ul><li>Plate (filmed foreground)</li><li>Matte</li><li>Unreal take</li><li>Camera track</li></ul>
+      </div>
+      <figure class="ui"><img src="stages/ui_stage_2.png" alt="The Locate layers stage in the app" /><figcaption>In the app: The four files found for A_A002_0024.</figcaption></figure>
+      <div class="strip"><figure><img class="pic" src="stages/A_A002_0024_plate.jpg" alt="Plate, A_A002_0024" /><figcaption>Plate</figcaption></figure><figure><img class="pic" src="stages/A_A002_0024_matte.jpg" alt="Matte, A_A002_0024" /><figcaption>Matte</figcaption></figure><figure><img class="pic" src="stages/B_B001_0004_plate.jpg" alt="Plate, night shot, B_B001_0004" /><figcaption>Plate, night shot</figcaption></figure></div>
+    </div>
+    <div class="q"><small>Question for the team</small><p>Where do the matte, camera track and Unreal take of a shot live, and how are they named?</p><p>Today we find them by folder.</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Stage 3 of 10 · Unreal Engine</p>
+    <h2>Render Lumen and G-buffers</h2>
+    <p class="desc">The background is re-rendered in real time, with depth and normals for every frame.</p>
+    <div class="stage-grid">
+      <div>
+        <div class="pills"><span class="tag sys-unreal">Unreal Engine</span><span class="tag st-reported">Rembrand-reported</span></div>
+        <h4>Goes in</h4><ul><li>Unreal take</li><li>Camera track</li></ul>
+        <h4>Comes out</h4><ul><li>Lumen video</li><li>Depth video</li><li>Normals video</li></ul>
+      </div>
+      <figure class="ui"><img src="stages/ui_stage_3.png" alt="The Render Lumen and G-buffers stage in the app" /><figcaption>In the app: The three videos handed on, 125 frames each.</figcaption></figure>
+      <div class="strip"><figure><img class="pic" src="stages/A_A002_0024_lumen.jpg" alt="Lumen, A_A002_0024" /><figcaption>Lumen</figcaption></figure><figure><img class="pic" src="stages/A_A002_0024_depth.jpg" alt="Depth, A_A002_0024" /><figcaption>Depth</figcaption></figure><figure><img class="pic" src="stages/A_A002_0024_normals.jpg" alt="Normals, A_A002_0024" /><figcaption>Normals</figcaption></figure></div>
+    </div>
+    <div class="q"><small>Question for the team</small><p>Who renders the Lumen video, depth and normals: Whisper or Rembrand?</p><p>Is 1080p the right size for the model's input?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Stage 4 of 10 · Unreal Engine</p>
+    <h2>Create keyframe</h2>
+    <p class="desc">One frame of the shot is path traced. Its look is what the model carries across the shot.</p>
+    <div class="stage-grid">
+      <div>
+        <div class="pills"><span class="tag sys-unreal">Unreal Engine</span><span class="tag st-reported">Rembrand-reported</span></div>
+        <h4>Goes in</h4><ul><li>A path-traced still, or the Lumen frame for the image model</li></ul>
+        <h4>Comes out</h4><ul><li>One keyframe</li><li>The frame of the shot it shows</li></ul>
+      </div>
+      <figure class="ui"><img src="stages/ui_stage_4.png" alt="The Create keyframe stage in the app" /><figcaption>In the app: Keyframe frame 63 of 125, path traced.</figcaption></figure>
+      <div class="strip"><figure><img class="pic" src="stages/A_A002_0024_lumen.jpg" alt="Lumen, frame 63, A_A002_0024" /><figcaption>Lumen, frame 63</figcaption></figure><figure><img class="pic" src="stages/A_A002_0024_keyframe.jpg" alt="Path traced, frame 63, A_A002_0024" /><figcaption>Path traced, frame 63</figcaption></figure><figure><img class="pic" src="stages/B_B001_0004_keyframe.jpg" alt="Night shot, frame 63, B_B001_0004" /><figcaption>Night shot, frame 63</figcaption></figure></div>
+    </div>
+    <div class="q"><small>Question for the team</small><p>Who produces the path-traced keyframe, and who picks the frame?</p><p>How many keyframes does a long or moving shot need?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Stage 5 of 10 · Rembrand model</p>
+    <h2>Propagate look</h2>
+    <p class="desc">The video model carries the keyframe's look across every frame of the Lumen video.</p>
+    <div class="stage-grid">
+      <div>
+        <div class="pills"><span class="tag sys-model">Rembrand model</span><span class="tag st-proposal">Rembrand proposal</span></div>
+        <h4>Goes in</h4><ul><li>Lumen video</li><li>Depth and normals</li><li>Path-traced keyframe</li><li>Look asked for</li><li>Delivery format</li></ul>
+        <h4>Comes out</h4><ul><li>New background video, every frame</li></ul>
+      </div>
+      <figure class="ui"><img src="stages/ui_stage_5.png" alt="The Propagate look stage in the app" /><figcaption>In the app: Done: 125 frames returned, with the five inputs it was given.</figcaption></figure>
+      <div class="strip"><figure><img class="pic" src="stages/A_A002_0024_lumen.jpg" alt="Lumen video, in, A_A002_0024" /><figcaption>Lumen video, in</figcaption></figure><figure><img class="pic" src="stages/A_A002_0024_keyframe.jpg" alt="Keyframe, in, A_A002_0024" /><figcaption>Keyframe, in</figcaption></figure><figure><img class="pic" src="stages/A_A002_0024_result.jpg" alt="New background, out, A_A002_0024" /><figcaption>New background, out</figcaption></figure></div>
+    </div>
+    <div class="q"><small>Question for the team</small><p>Is this the right set of inputs? Should the model also be given the matte or the plate?</p><p>Where does it run: on-prem, in the cloud or split?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Stage 5 · Propagate look</p>
+    <h2>Watching the new background arrive</h2>
+    <div class="screens"><figure class="ui"><img src="stages/ui_live1.png" alt="30% through: frame 37 of 125. The model&#x27;s inputs sit on the right: Lumen, depth, normals and the keyframe." /><figcaption>30% through: frame 37 of 125. The model's inputs sit on the right: Lumen, depth, normals and the keyframe.</figcaption></figure><figure class="ui"><img src="stages/ui_live2.png" alt="62% through: frame 78 of 125. The white mark on the bar is the keyframe&#x27;s place in the shot." /><figcaption>62% through: frame 78 of 125. The white mark on the bar is the keyframe's place in the shot.</figcaption></figure></div>
+    <div class="q"><small>Question for the team</small><p>Is this view enough to judge a run as it happens?</p><p>Would you want to stop a run from here if it looks wrong?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Stage 6 of 10 · Pipeline</p>
+    <h2>Delivery checks</h2>
+    <p class="desc">Seven values of the new background must match the shot before it goes on.</p>
+    <div class="stage-grid">
+      <div>
+        <div class="pills"><span class="tag sys-pipeline">Pipeline</span><span class="tag st-plan">Planned</span></div>
+        <h4>Goes in</h4><ul><li>New background video</li><li>Plate</li></ul>
+        <h4>Comes out</h4><ul><li>Seven checks: pass or fail</li></ul>
+      </div>
+      <figure class="ui"><img src="stages/ui_stage_6.png" alt="The Delivery checks stage in the app" /><figcaption>In the app: All seven values of the result match the plate.</figcaption></figure>
+      <div class="strip"><figure><img class="pic" src="stages/A_A002_0024_plate.jpg" alt="Plate, A_A002_0024" /><figcaption>Plate</figcaption></figure><figure><img class="pic" src="stages/A_A002_0024_result.jpg" alt="New background, A_A002_0024" /><figcaption>New background</figcaption></figure></div>
+    </div>
+    <div class="q"><small>Question for the team</small><p>Which of the seven checks must block a shot, and which should only warn?</p><p>Frame count, timecode, frame rate, resolution, colourspace, codec, bit depth.</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Stage 7 of 10 · Rembrand model</p>
+    <h2>Relight foreground (optional)</h2>
+    <p class="desc">An AI model adjusts the light on the actors so they sit in the new background. It runs only when switched on; otherwise it is skipped.</p>
+    <div class="stage-grid">
+      <div>
+        <div class="pills"><span class="tag sys-model">Rembrand model</span><span class="tag st-proposal">Rembrand proposal</span></div>
+        <h4>Goes in</h4><ul><li>Plate</li><li>Matte</li><li>New background video</li><li>Look asked for</li></ul>
+        <h4>Comes out</h4><ul><li>Relit foreground, or the plate as filmed if skipped</li></ul>
+      </div>
+      <figure class="ui"><img src="stages/ui_stage_7.png" alt="The Relight foreground (optional) stage in the app" /><figcaption>In the app: A_A002_0024 with the relight switched on.</figcaption></figure>
+      <div class="strip"><figure><img class="pic" src="stages/A_A002_0024_plate.jpg" alt="Foreground as filmed, A_A002_0024" /><figcaption>Foreground as filmed</figcaption></figure><figure><img class="pic" src="stages/A_A002_0024_result.jpg" alt="Background to match, A_A002_0024" /><figcaption>Background to match</figcaption></figure></div>
+    </div>
+    <div class="q"><small>Question for the team</small><p>Is this in the first version, or its own track?</p><p>Switched on only when the lighting changes, or also when the actors do not match?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Stage 7 · Relight foreground</p>
+    <h2>The switch, and what it does to a run</h2>
+    <div class="screens"><figure class="ui"><img src="stages/ui_send_panel.png" alt="In the Send panel: &quot;Relight the foreground with AI&quot;. Choosing a new time of day ticks it for you." /><figcaption>In the Send panel: "Relight the foreground with AI". Choosing a new time of day ticks it for you.</figcaption></figure><figure class="ui"><img src="stages/ui_relight_skipped.png" alt="Left off, the stage shows as skipped and the foreground is used as filmed. This is B_B001_0004." /><figcaption>Left off, the stage shows as skipped and the foreground is used as filmed. This is B_B001_0004.</figcaption></figure></div>
+    <div class="q"><small>Question for the team</small><p>Should the switch be per shot, or a default for the whole batch?</p><p>Who decides when the foreground needs it: the producer or a check?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Stage 8 of 10 · Pipeline</p>
+    <h2>Recomposite</h2>
+    <p class="desc">The filmed foreground is put back over the new background, using the matte.</p>
+    <div class="stage-grid">
+      <div>
+        <div class="pills"><span class="tag sys-pipeline">Pipeline</span><span class="tag st-plan">Planned</span></div>
+        <h4>Goes in</h4><ul><li>Foreground</li><li>Matte</li><li>New background video</li></ul>
+        <h4>Comes out</h4><ul><li>The composite</li></ul>
+      </div>
+      <figure class="ui"><img src="stages/ui_stage_8.png" alt="The Recomposite stage in the app" /><figcaption>In the app: Foreground relit, matte and background named.</figcaption></figure>
+      <div class="strip"><figure><img class="pic" src="stages/A_A002_0024_plate.jpg" alt="Plate, A_A002_0024" /><figcaption>Plate</figcaption></figure><figure><img class="pic" src="stages/A_A002_0024_result.jpg" alt="New background, A_A002_0024" /><figcaption>New background</figcaption></figure><figure><img class="pic" src="stages/A_A002_0024_comp_v2.jpg" alt="Composite, A_A002_0024" /><figcaption>Composite</figcaption></figure></div>
+    </div>
+    <div class="q"><small>Question for the team</small><p>Is a key with despill enough, or do you want a light wrap, a grade and the actor's shadow?</p><p>Is corridor key the method to use?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Stage 9 of 10 · Pipeline</p>
+    <h2>Quality score</h2>
+    <p class="desc">The composite is compared with a manual comp of the same shot, to say how close it is.</p>
+    <div class="stage-grid">
+      <div>
+        <div class="pills"><span class="tag sys-pipeline">Pipeline</span><span class="tag st-plan">Planned</span></div>
+        <h4>Goes in</h4><ul><li>The composite</li><li>A manual comp, when there is one</li></ul>
+        <h4>Comes out</h4><ul><li>Quality score</li></ul>
+      </div>
+      <figure class="ui"><img src="stages/ui_stage_9.png" alt="The Quality score stage in the app" /><figcaption>In the app: The score stage, comparing with a manual comp.</figcaption></figure>
+      <div class="strip"><figure><img class="pic" src="stages/A_A002_0024_comp_v1.jpg" alt="Over Lumen (V1), A_A002_0024" /><figcaption>Over Lumen (V1)</figcaption></figure><figure><img class="pic" src="stages/A_A002_0024_comp_v2.jpg" alt="Over new background (V2), A_A002_0024" /><figcaption>Over new background (V2)</figcaption></figure></div>
+    </div>
+    <div class="q"><small>Question for the team</small><p>Which measure and which limit decide a shot is good enough?</p><p>Who supplies the manual comp to compare with?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Stage 10 of 10 · DaVinci Resolve</p>
+    <h2>Deliver to V2</h2>
+    <p class="desc">The composite is placed on V2, directly above the original, with the same timecode and length.</p>
+    <div class="stage-grid">
+      <div>
+        <div class="pills"><span class="tag sys-resolve">DaVinci Resolve</span><span class="tag st-plan">Planned</span></div>
+        <h4>Goes in</h4><ul><li>The composite</li></ul>
+        <h4>Comes out</h4><ul><li>AI v01 on V2, above the original</li></ul>
+      </div>
+      <figure class="ui"><img src="stages/ui_stage_10.png" alt="The Deliver to V2 stage in the app" /><figcaption>In the app: Placed above the original, 125 frames.</figcaption></figure>
+      <div class="strip"><figure><img class="pic" src="stages/A_A002_0024_comp_v2.jpg" alt="A_A002_0024 on V2, A_A002_0024" /><figcaption>A_A002_0024 on V2</figcaption></figure><figure><img class="pic" src="stages/B_B001_0004_comp_v2.jpg" alt="B_B001_0004 on V2, B_B001_0004" /><figcaption>B_B001_0004 on V2</figcaption></figure></div>
+    </div>
+    <div class="q"><small>Question for the team</small><p>Where on V2 does a result go, and how should it be named?</p><p>How should the editor be told it has arrived?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">After the ten stages</p>
+    <h2>Review, then approve</h2>
+    <div class="screens"><figure class="ui"><img src="stages/ui_review.png" alt="A person drags the wipe between the original and the result, plays or steps frame by frame, and sees the seven checks." /><figcaption>A person drags the wipe between the original and the result, plays or steps frame by frame, and sees the seven checks.</figcaption></figure><figure class="ui"><img src="stages/ui_timeline_approved.png" alt="Approved shots turn green and the results stay on V2. A send-back needs a note and removes the result." /><figcaption>Approved shots turn green and the results stay on V2. A send-back needs a note and removes the result.</figcaption></figure></div>
+    <div class="q"><small>Question for the team</small><p>Review before the result lands on V2, or after, as here?</p><p>Who approves, and is one approval enough?</p></div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">For your feedback</p>
+    <h2>The questions in one place</h2>
+    <table class="dense">
+      <thead><tr><th>Stage</th><th>What we need decided</th><th>Likely owner</th></tr></thead>
+      <tbody>
+        <tr><td>1 Read shot</td><td>How shots are marked in Resolve; trimmed range or with handles</td><td><b>Whisper</b></td></tr>
+        <tr><td>2 Locate layers</td><td>Where matte, camera track and Unreal take live, and how they are named</td><td><b>Whisper</b></td></tr>
+        <tr><td>3 Lumen</td><td>Who renders Lumen, depth and normals; the resolution</td><td><b>Both</b></td></tr>
+        <tr><td>4 Keyframe</td><td>Who produces the path-traced keyframe and picks the frame; how many per shot</td><td><b>Both</b></td></tr>
+        <tr><td>5 Propagate</td><td>The inputs the model is given; where it runs</td><td><b>Both</b></td></tr>
+        <tr><td>6 Checks</td><td>Which of the seven checks block a shot</td><td><b>Whisper</b></td></tr>
+        <tr><td>7 Relight</td><td>In the first version or its own track; when it is switched on</td><td><b>Both</b></td></tr>
+        <tr><td>8 Recomposite</td><td>Key with despill, or a light wrap, grade and shadow; corridor key</td><td><b>Whisper</b></td></tr>
+        <tr><td>9 Score</td><td>The measure and the limit; who supplies the manual comp</td><td><b>Both</b></td></tr>
+        <tr><td>10 Deliver</td><td>Place and name on V2; how the editor is told</td><td><b>Whisper</b></td></tr>
+        <tr><td>Review</td><td>Before or after the result lands on V2; who approves</td><td><b>Whisper</b></td></tr>
+      </tbody>
+    </table>
+  </section>
+  <div id="counter"></div>
+</div>
+<div id="progress"></div>
+<div id="hint">← → or click to move · F for full screen · P to print or save as PDF</div>
+
+<script>
+(() => {
+  const STAGE_W = 1280, STAGE_H = 720;
+  const stage = document.getElementById("stage");
+  const slides = [...document.querySelectorAll(".slide")];
+  const counter = document.getElementById("counter");
+  const progress = document.getElementById("progress");
+
+  // ---- Mini-map: nine boxes in three groups, mirroring Whisper's figure ----
+  const GROUPS = [
+    { tone: "var(--resolve)", boxes: [1, 2, 3] },
+    { tone: "var(--backstage)", boxes: [4, 5, 6] },
+    { tone: "var(--resolve)", boxes: [7, 8, 9] },
+  ];
+  const EXTRAS = { dashboard: "Dashboard", review: "Review gate", qc: "QC gate" };
+
+  document.querySelectorAll(".minimap").forEach((map) => {
+    const on = new Set((map.dataset.on || "").split(",").filter(Boolean).map(Number));
+    const extra = map.dataset.extra;
+    const label = '<span class="label">Whisper flow</span>';
+    const groups = GROUPS.map(({ tone, boxes }) => {
+      const dots = boxes
+        .map((n) => `<span class="dot${on.has(n) ? " on" : ""}">${n}</span>`)
+        .join("");
+      return `<span class="seg" style="--tone: ${tone}">${dots}</span>`;
+    }).join('<span style="color: var(--faint)">→</span>');
+    const extras = Object.entries(EXTRAS)
+      .map(([key, text]) => `<span class="extra${key === extra ? " on" : ""}">${text}</span>`)
+      .join("");
+    map.innerHTML = label + groups + extras;
+  });
+
+  // ---- Navigation ----
+  let index = 0;
+  const clamp = (n) => Math.max(0, Math.min(slides.length - 1, n));
+
+  function show(next) {
+    index = clamp(next);
+    slides.forEach((slide, i) => slide.classList.toggle("active", i === index));
+    counter.textContent = `${String(index + 1).padStart(2, "0")} / ${slides.length}`;
+    progress.style.width = `${((index + 1) / slides.length) * 100}%`;
+    history.replaceState(null, "", `#${index + 1}`);
+  }
+
+  function fit() {
+    const scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+    stage.style.setProperty("--scale", scale);
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(event.key)) show(index + 1);
+    else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(event.key)) show(index - 1);
+    else if (event.key === "Home") show(0);
+    else if (event.key === "End") show(slides.length - 1);
+    else if (event.key.toLowerCase() === "f") document.documentElement.requestFullscreen?.();
+    else if (event.key.toLowerCase() === "p") window.print();
+  });
+  document.addEventListener("click", (event) => {
+    show(index + (event.clientX < window.innerWidth * 0.3 ? -1 : 1));
+  });
+  window.addEventListener("resize", fit);
+
+  const slideFromHash = () => Number(location.hash.slice(1)) - 1 || 0;
+  window.addEventListener("hashchange", () => show(slideFromHash()));
+
+  fit();
+  show(slideFromHash());
+})();
+</script>
+</body>
+</html>

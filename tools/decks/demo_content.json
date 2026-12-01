@@ -1,0 +1,57 @@
+{
+  "title": {"eyebrow": "Virtual production · VP Pipeline Studio", "h1": "Path-traced realism on two Rumah Bekasi shots", "lead": "From the shot folder to an approved result on V2.", "meta": "Rembrand AI   ·   30 November 2026"},
+  "shots": {
+    "eyebrow": "The demo", "title": "Two shots, chosen to be different",
+    "common": "Both shots: 125 frames · 5 seconds · 25 fps · 1920x1080 · Rumah Bekasi (BPJS)",
+    "items": [
+      {"id": "A_A002_0024", "kind": "Day · moving camera", "text": "Two actors by the garage, Episode 2. The camera tilts during the shot.", "tc": "14:38:04:19 to 14:38:09:18"},
+      {"id": "B_B001_0004", "kind": "Night · static camera", "text": "Two actors and a motorbike in front of the house, Episode 1.", "tc": "09:21:10:03 to 09:21:15:02"}
+    ]
+  },
+  "inputs": {
+    "eyebrow": "What goes in", "title": "What each shot comes with", "shot": "A_A002_0024",
+    "note": "Shown: A_A002_0024. B_B001_0004 comes with the same set, plus the camera track and the Unreal take for both.",
+    "tiles": [["plate", "Plate", "the filmed foreground on green"], ["matte", "Matte", "where the foreground is"], ["lumen", "Lumen", "the real-time background"], ["depth", "Depth", "distance from the camera"], ["normals", "Normals", "which way each surface faces"], ["keyframe", "Path-traced keyframe", "the look to carry"]]
+  },
+  "steps": [
+    {"title": "Open the shot folder", "image": "01-open-folder.png", "alt": "Dialog listing the two Bekasi shots with every input found and both ready to send",
+     "bullets": ["One folder path is all it takes. Nothing is uploaded or copied.", "The app finds each shot's plate, matte, Unreal take, camera track and keyframe.", "Both shots are ready to send."],
+     "detail": ["What is checked", "Seven inputs per shot, on disk, before anything is sent."]},
+    {"title": "Check the inputs, mark the shot", "image": "02-inputs.png", "alt": "Timeline with both shots marked orange and the Inspector listing seven inputs for the selected shot",
+     "bullets": ["The Inspector lists the seven inputs of the selected shot.", "\"Mark for fix\" turns the clip orange and adds it to the Send panel.", "A shot with a gap would be held back, with the reason beside it."],
+     "detail": ["The keyframe", "One path-traced still per shot, here frame 63 of 125. Its look is what gets carried across the shot."]},
+    {"title": "Send both shots", "image": "03-send.png", "alt": "Send panel with both shots ticked, the keyframe and lighting choices, and a Send 2 shots button",
+     "bullets": ["Both marked shots are ticked in the Send panel.", "Keep the lighting as shot, or change the time of day.", "\"Send 2 shots\" starts one job per shot."],
+     "detail": ["One job per shot", "Two workers take one shot each, so both run at the same time."]},
+    {"title": "Watch the look arrive", "image": "04-live-night.png", "alt": "Viewer showing the night shot at frame 55 of 125 with a progress strip and the keyframe inset",
+     "bullets": ["The viewer shows each frame as it is reported done.", "The frame count, speed and time left sit under the picture.", "The white mark on the strip is the keyframe, shown at the top right."],
+     "detail": ["B_B001_0004 · night", "The static night shot, part-way through its 125 frames."]},
+    {"title": "The moving shot runs alongside", "image": "05-live-day.png", "alt": "Viewer showing the day shot at frame 37 of 125 while both clips are blue on the timeline",
+     "bullets": ["A_A002_0024 runs at the same time on the second worker.", "Select a clip on the timeline to watch its frames.", "Blue clips are being processed."],
+     "detail": ["A_A002_0024 · day", "The camera tilts during this shot. The keyframe sits in the middle of the move."]},
+    {"title": "The result lands on V2", "image": "06-result.png", "alt": "Timeline with an AI v01 clip on V2 above each shot and the viewer playing the new composite",
+     "bullets": ["Each finished shot gets an \"AI v01\" clip on V2, exactly above its original.", "The plate is put back over the new background through the matte.", "The original stays untouched on V1."],
+     "detail": ["Checked before it lands", "Frame count, timecode, frame rate, resolution, colourspace, codec and bit depth are compared with the plate."]},
+    {"title": "Compare and decide", "image": "07-review.png", "alt": "Review screen with a wipe between the on-set comp and the new comp, and the delivery checks beside it",
+     "bullets": ["Drag the handle to wipe between the original and the result.", "Play, or step one frame at a time. Both sides stay on the same frame.", "Approve, or send back with a note."],
+     "detail": ["Side by side", "Left: the comp recorded on set. Right: the new comp."]},
+    {"title": "Approved", "image": "08-approved.png", "alt": "Timeline with both shots and both results green after approval",
+     "bullets": ["Both clips turn green. The results stay on V2.", "Every version of a shot is kept and can be restored.", "The edit carries on with the new comps."],
+     "detail": ["Colours on the timeline", "Orange: marked. Blue: processing. Purple: in review. Green: approved."]}
+  ],
+  "compare": {
+    "eyebrow": "Before and after",
+    "rows": [["Background", "lumen", "Lumen", "result", "Path-traced look"], ["Final picture", "comp_v1", "On-set comp", "comp_v2", "New comp"]],
+    "shots": [["B_B001_0004", "Night, static camera"], ["A_A002_0024", "Day, moving camera"]]
+  },
+  "checks": {
+    "eyebrow": "Delivery", "title": "Both results match their plates",
+    "lead": "Seven values of each result are read from the file and compared with the plate. A mismatch stops the shot before it reaches V2.",
+    "head": ["Check", "A_A002_0024 plate", "A_A002_0024 result", "B_B001_0004 plate", "B_B001_0004 result"],
+    "rows": [["Frame count", "125", "125", "125", "125"], ["Start timecode", "01:00:00:00", "01:00:00:00", "01:00:05:00", "01:00:05:00"], ["Frame rate", "25 fps", "25 fps", "25 fps", "25 fps"], ["Resolution", "1920x1080", "1920x1080", "1920x1080", "1920x1080"], ["Colourspace", "Untagged", "Untagged", "Untagged", "Untagged"], ["Codec", "Apple ProRes", "Apple ProRes", "Apple ProRes", "Apple ProRes"], ["Bit depth", "10-bit", "10-bit", "10-bit", "10-bit"]]
+  },
+  "next": {
+    "eyebrow": "Next", "title": "What comes next",
+    "cards": [["More shots", "Run the same path on shots with a time-of-day change, heavy foliage and glass."], ["Inside DaVinci Resolve", "Mark shots and receive results on the real timeline, not from a folder."], ["Keyframes from the pipeline", "Render the path-traced keyframe automatically, so the user supplies nothing."]]
+  }
+}

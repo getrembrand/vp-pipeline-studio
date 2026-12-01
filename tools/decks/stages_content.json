@@ -1,0 +1,623 @@
+{
+ "title": {
+  "eyebrow": "Virtual production · VP Pipeline Studio",
+  "h1": "The ten stages, on two Rumah Bekasi shots",
+  "lead": "What goes into each stage, what comes out, and what we need your decision on.",
+  "meta": "Rembrand AI   ·   30 November 2026"
+ },
+ "shots": {
+  "eyebrow": "The two shots",
+  "title": "Every example in this deck is one of these two",
+  "common": "Both shots: 125 frames · 5 seconds · 25 fps · 1920x1080 · Rumah Bekasi (BPJS)",
+  "items": [
+   {
+    "id": "A_A002_0024",
+    "kind": "Day · moving camera",
+    "text": "Two actors by the garage, Episode 2. The camera tilts during the shot.",
+    "tc": "14:38:04:19 to 14:38:09:18",
+    "view": "comp_v1"
+   },
+   {
+    "id": "B_B001_0004",
+    "kind": "Night · static camera",
+    "text": "Two actors and a motorbike in front of the house, Episode 1.",
+    "tc": "09:21:10:03 to 09:21:15:02",
+    "view": "comp_v1"
+   }
+  ]
+ },
+ "overview": {
+  "eyebrow": "The whole path",
+  "title": "Ten stages from a marked shot to a result on V2",
+  "note": "Each stage is given something and hands something on. The next slides take them one at a time. Stage 7 is optional.",
+  "stages": [
+   [
+    "1",
+    "Read shot from Resolve",
+    "DaVinci Resolve",
+    "Fact"
+   ],
+   [
+    "2",
+    "Locate layers",
+    "Pipeline",
+    "Planned"
+   ],
+   [
+    "3",
+    "Render Lumen and G-buffers",
+    "Unreal Engine",
+    "Rembrand-reported"
+   ],
+   [
+    "4",
+    "Create keyframe",
+    "Unreal Engine",
+    "Rembrand-reported"
+   ],
+   [
+    "5",
+    "Propagate look",
+    "Rembrand model",
+    "Rembrand proposal"
+   ],
+   [
+    "6",
+    "Delivery checks",
+    "Pipeline",
+    "Planned"
+   ],
+   [
+    "7",
+    "Relight foreground",
+    "Rembrand model",
+    "Rembrand proposal"
+   ],
+   [
+    "8",
+    "Recomposite",
+    "Pipeline",
+    "Planned"
+   ],
+   [
+    "9",
+    "Quality score",
+    "Pipeline",
+    "Planned"
+   ],
+   [
+    "10",
+    "Deliver to V2",
+    "DaVinci Resolve",
+    "Planned"
+   ]
+  ],
+  "legend": [
+   [
+    "Fact",
+    "works today"
+   ],
+   [
+    "Rembrand-reported",
+    "measured by Rembrand, not checked by Whisper"
+   ],
+   [
+    "Rembrand proposal",
+    "the proposed method, not accepted yet"
+   ],
+   [
+    "Planned",
+    "planned, not built"
+   ]
+  ]
+ },
+ "slides": [
+  {
+   "type": "screens",
+   "eyebrow": "How to follow a run",
+   "title": "Every stage has its own progress bar",
+   "screens": [
+    [
+     "ui_run_jobs.png",
+     "Each shot has its own bar in the jobs list, and each stage below it reports when it is done."
+    ],
+    [
+     "ui_run_propagate.png",
+     "The stage in progress shows its bar and frame count. The stages still to come list what they take in and give out."
+    ]
+   ],
+   "question": [
+    "Is this the level of detail you want while a shot runs?",
+    "Is anything missing from what each stage shows?"
+   ]
+  },
+  {
+   "type": "stage",
+   "n": 1,
+   "title": "Read shot from Resolve",
+   "system": "DaVinci Resolve",
+   "status": "Fact",
+   "what": "The marked clip's timecode, frame range, resolution and source file are read from the edit.",
+   "inputs": [
+    "The marked clip on V1 in Resolve"
+   ],
+   "outputs": [
+    "Timecode and frame range",
+    "Resolution and format",
+    "Source file"
+   ],
+   "screen": "ui_stage_1.png",
+   "caption": "Shot, range and format read from the clip.",
+   "pictures": [
+    [
+     "A_A002_0024",
+     "comp_v1",
+     "A_A002_0024 on V1"
+    ],
+    [
+     "B_B001_0004",
+     "comp_v1",
+     "B_B001_0004 on V1"
+    ]
+   ],
+   "question": [
+    "How will editors mark a shot: clip colour, flag or keyword? We assume an orange clip colour.",
+    "Do we process the trimmed range only, or add handles?"
+   ]
+  },
+  {
+   "type": "stage",
+   "n": 2,
+   "title": "Locate layers",
+   "system": "Pipeline",
+   "status": "Planned",
+   "what": "Find the plate, the matte, the Unreal take and the camera track that belong to the shot.",
+   "inputs": [
+    "The shot's source file"
+   ],
+   "outputs": [
+    "Plate (filmed foreground)",
+    "Matte",
+    "Unreal take",
+    "Camera track"
+   ],
+   "screen": "ui_stage_2.png",
+   "caption": "The four files found for A_A002_0024.",
+   "pictures": [
+    [
+     "A_A002_0024",
+     "plate",
+     "Plate"
+    ],
+    [
+     "A_A002_0024",
+     "matte",
+     "Matte"
+    ],
+    [
+     "B_B001_0004",
+     "plate",
+     "Plate, night shot"
+    ]
+   ],
+   "question": [
+    "Where do the matte, camera track and Unreal take of a shot live, and how are they named?",
+    "Today we find them by folder."
+   ]
+  },
+  {
+   "type": "stage",
+   "n": 3,
+   "title": "Render Lumen and G-buffers",
+   "system": "Unreal Engine",
+   "status": "Rembrand-reported",
+   "what": "The background is re-rendered in real time, with depth and normals for every frame.",
+   "inputs": [
+    "Unreal take",
+    "Camera track"
+   ],
+   "outputs": [
+    "Lumen video",
+    "Depth video",
+    "Normals video"
+   ],
+   "screen": "ui_stage_3.png",
+   "caption": "The three videos handed on, 125 frames each.",
+   "pictures": [
+    [
+     "A_A002_0024",
+     "lumen",
+     "Lumen"
+    ],
+    [
+     "A_A002_0024",
+     "depth",
+     "Depth"
+    ],
+    [
+     "A_A002_0024",
+     "normals",
+     "Normals"
+    ]
+   ],
+   "question": [
+    "Who renders the Lumen video, depth and normals: Whisper or Rembrand?",
+    "Is 1080p the right size for the model's input?"
+   ]
+  },
+  {
+   "type": "stage",
+   "n": 4,
+   "title": "Create keyframe",
+   "system": "Unreal Engine",
+   "status": "Rembrand-reported",
+   "what": "One frame of the shot is path traced. Its look is what the model carries across the shot.",
+   "inputs": [
+    "A path-traced still, or the Lumen frame for the image model"
+   ],
+   "outputs": [
+    "One keyframe",
+    "The frame of the shot it shows"
+   ],
+   "screen": "ui_stage_4.png",
+   "caption": "Keyframe frame 63 of 125, path traced.",
+   "pictures": [
+    [
+     "A_A002_0024",
+     "lumen",
+     "Lumen, frame 63"
+    ],
+    [
+     "A_A002_0024",
+     "keyframe",
+     "Path traced, frame 63"
+    ],
+    [
+     "B_B001_0004",
+     "keyframe",
+     "Night shot, frame 63"
+    ]
+   ],
+   "question": [
+    "Who produces the path-traced keyframe, and who picks the frame?",
+    "How many keyframes does a long or moving shot need?"
+   ]
+  },
+  {
+   "type": "stage",
+   "n": 5,
+   "title": "Propagate look",
+   "system": "Rembrand model",
+   "status": "Rembrand proposal",
+   "what": "The video model carries the keyframe's look across every frame of the Lumen video.",
+   "inputs": [
+    "Lumen video",
+    "Depth and normals",
+    "Path-traced keyframe",
+    "Look asked for",
+    "Delivery format"
+   ],
+   "outputs": [
+    "New background video, every frame"
+   ],
+   "screen": "ui_stage_5.png",
+   "caption": "Done: 125 frames returned, with the five inputs it was given.",
+   "pictures": [
+    [
+     "A_A002_0024",
+     "lumen",
+     "Lumen video, in"
+    ],
+    [
+     "A_A002_0024",
+     "keyframe",
+     "Keyframe, in"
+    ],
+    [
+     "A_A002_0024",
+     "result",
+     "New background, out"
+    ]
+   ],
+   "question": [
+    "Is this the right set of inputs? Should the model also be given the matte or the plate?",
+    "Where does it run: on-prem, in the cloud or split?"
+   ]
+  },
+  {
+   "type": "screens",
+   "eyebrow": "Stage 5 · Propagate look",
+   "title": "Watching the new background arrive",
+   "screens": [
+    [
+     "ui_live1.png",
+     "30% through: frame 37 of 125. The model's inputs sit on the right: Lumen, depth, normals and the keyframe."
+    ],
+    [
+     "ui_live2.png",
+     "62% through: frame 78 of 125. The white mark on the bar is the keyframe's place in the shot."
+    ]
+   ],
+   "question": [
+    "Is this view enough to judge a run as it happens?",
+    "Would you want to stop a run from here if it looks wrong?"
+   ]
+  },
+  {
+   "type": "stage",
+   "n": 6,
+   "title": "Delivery checks",
+   "system": "Pipeline",
+   "status": "Planned",
+   "what": "Seven values of the new background must match the shot before it goes on.",
+   "inputs": [
+    "New background video",
+    "Plate"
+   ],
+   "outputs": [
+    "Seven checks: pass or fail"
+   ],
+   "screen": "ui_stage_6.png",
+   "caption": "All seven values of the result match the plate.",
+   "pictures": [
+    [
+     "A_A002_0024",
+     "plate",
+     "Plate"
+    ],
+    [
+     "A_A002_0024",
+     "result",
+     "New background"
+    ]
+   ],
+   "question": [
+    "Which of the seven checks must block a shot, and which should only warn?",
+    "Frame count, timecode, frame rate, resolution, colourspace, codec, bit depth."
+   ]
+  },
+  {
+   "type": "stage",
+   "n": 7,
+   "title": "Relight foreground (optional)",
+   "system": "Rembrand model",
+   "status": "Rembrand proposal",
+   "what": "An AI model adjusts the light on the actors so they sit in the new background. It runs only when switched on; otherwise it is skipped.",
+   "inputs": [
+    "Plate",
+    "Matte",
+    "New background video",
+    "Look asked for"
+   ],
+   "outputs": [
+    "Relit foreground, or the plate as filmed if skipped"
+   ],
+   "screen": "ui_stage_7.png",
+   "caption": "A_A002_0024 with the relight switched on.",
+   "pictures": [
+    [
+     "A_A002_0024",
+     "plate",
+     "Foreground as filmed"
+    ],
+    [
+     "A_A002_0024",
+     "result",
+     "Background to match"
+    ]
+   ],
+   "question": [
+    "Is this in the first version, or its own track?",
+    "Switched on only when the lighting changes, or also when the actors do not match?"
+   ]
+  },
+  {
+   "type": "screens",
+   "eyebrow": "Stage 7 · Relight foreground",
+   "title": "The switch, and what it does to a run",
+   "screens": [
+    [
+     "ui_send_panel.png",
+     "In the Send panel: \"Relight the foreground with AI\". Choosing a new time of day ticks it for you."
+    ],
+    [
+     "ui_relight_skipped.png",
+     "Left off, the stage shows as skipped and the foreground is used as filmed. This is B_B001_0004."
+    ]
+   ],
+   "question": [
+    "Should the switch be per shot, or a default for the whole batch?",
+    "Who decides when the foreground needs it: the producer or a check?"
+   ]
+  },
+  {
+   "type": "stage",
+   "n": 8,
+   "title": "Recomposite",
+   "system": "Pipeline",
+   "status": "Planned",
+   "what": "The filmed foreground is put back over the new background, using the matte.",
+   "inputs": [
+    "Foreground",
+    "Matte",
+    "New background video"
+   ],
+   "outputs": [
+    "The composite"
+   ],
+   "screen": "ui_stage_8.png",
+   "caption": "Foreground relit, matte and background named.",
+   "pictures": [
+    [
+     "A_A002_0024",
+     "plate",
+     "Plate"
+    ],
+    [
+     "A_A002_0024",
+     "result",
+     "New background"
+    ],
+    [
+     "A_A002_0024",
+     "comp_v2",
+     "Composite"
+    ]
+   ],
+   "question": [
+    "Is a key with despill enough, or do you want a light wrap, a grade and the actor's shadow?",
+    "Is corridor key the method to use?"
+   ]
+  },
+  {
+   "type": "stage",
+   "n": 9,
+   "title": "Quality score",
+   "system": "Pipeline",
+   "status": "Planned",
+   "what": "The composite is compared with a manual comp of the same shot, to say how close it is.",
+   "inputs": [
+    "The composite",
+    "A manual comp, when there is one"
+   ],
+   "outputs": [
+    "Quality score"
+   ],
+   "screen": "ui_stage_9.png",
+   "caption": "The score stage, comparing with a manual comp.",
+   "pictures": [
+    [
+     "A_A002_0024",
+     "comp_v1",
+     "Over Lumen (V1)"
+    ],
+    [
+     "A_A002_0024",
+     "comp_v2",
+     "Over new background (V2)"
+    ]
+   ],
+   "question": [
+    "Which measure and which limit decide a shot is good enough?",
+    "Who supplies the manual comp to compare with?"
+   ]
+  },
+  {
+   "type": "stage",
+   "n": 10,
+   "title": "Deliver to V2",
+   "system": "DaVinci Resolve",
+   "status": "Planned",
+   "what": "The composite is placed on V2, directly above the original, with the same timecode and length.",
+   "inputs": [
+    "The composite"
+   ],
+   "outputs": [
+    "AI v01 on V2, above the original"
+   ],
+   "screen": "ui_stage_10.png",
+   "caption": "Placed above the original, 125 frames.",
+   "pictures": [
+    [
+     "A_A002_0024",
+     "comp_v2",
+     "A_A002_0024 on V2"
+    ],
+    [
+     "B_B001_0004",
+     "comp_v2",
+     "B_B001_0004 on V2"
+    ]
+   ],
+   "question": [
+    "Where on V2 does a result go, and how should it be named?",
+    "How should the editor be told it has arrived?"
+   ]
+  },
+  {
+   "type": "screens",
+   "eyebrow": "After the ten stages",
+   "title": "Review, then approve",
+   "screens": [
+    [
+     "ui_review.png",
+     "A person drags the wipe between the original and the result, plays or steps frame by frame, and sees the seven checks."
+    ],
+    [
+     "ui_timeline_approved.png",
+     "Approved shots turn green and the results stay on V2. A send-back needs a note and removes the result."
+    ]
+   ],
+   "question": [
+    "Review before the result lands on V2, or after, as here?",
+    "Who approves, and is one approval enough?"
+   ]
+  }
+ ],
+ "summary": {
+  "eyebrow": "For your feedback",
+  "title": "The questions in one place",
+  "head": [
+   "Stage",
+   "What we need decided",
+   "Likely owner"
+  ],
+  "rows": [
+   [
+    "1 Read shot",
+    "How shots are marked in Resolve; trimmed range or with handles",
+    "Whisper"
+   ],
+   [
+    "2 Locate layers",
+    "Where matte, camera track and Unreal take live, and how they are named",
+    "Whisper"
+   ],
+   [
+    "3 Lumen",
+    "Who renders Lumen, depth and normals; the resolution",
+    "Both"
+   ],
+   [
+    "4 Keyframe",
+    "Who produces the path-traced keyframe and picks the frame; how many per shot",
+    "Both"
+   ],
+   [
+    "5 Propagate",
+    "The inputs the model is given; where it runs",
+    "Both"
+   ],
+   [
+    "6 Checks",
+    "Which of the seven checks block a shot",
+    "Whisper"
+   ],
+   [
+    "7 Relight",
+    "In the first version or its own track; when it is switched on",
+    "Both"
+   ],
+   [
+    "8 Recomposite",
+    "Key with despill, or a light wrap, grade and shadow; corridor key",
+    "Whisper"
+   ],
+   [
+    "9 Score",
+    "The measure and the limit; who supplies the manual comp",
+    "Both"
+   ],
+   [
+    "10 Deliver",
+    "Place and name on V2; how the editor is told",
+    "Whisper"
+   ],
+   [
+    "Review",
+    "Before or after the result lands on V2; who approves",
+    "Whisper"
+   ]
+  ]
+ }
+}

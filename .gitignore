@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.env
+
+# Node
+node_modules/
+dist/
+
+# Footage and shot folders: too large for git, and not ours to publish.
+samples/
+
+# Generated at run time: web copies of videos and imported keyframes.
+var/
+
+# Deck and video build output
+tools/decks/node_modules/
+tools/decks/out/
+tools/video/frames/
+tools/video/profile/

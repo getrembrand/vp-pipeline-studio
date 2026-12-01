@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VP Pipeline Studio: walkthrough</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  /* Colours, type and proportions follow the Rembrand decks in doc/ (27 Oct update, 10 Nov response). */
+  :root {
+    --bg: #faf7fd;
+    --surface: #ffffff;
+    --surface-2: #f1ebf8;
+    --border: #d9cfe8;
+    --text: #1a0e2e;
+    --muted: #4a3d5e;
+    --faint: #7b6d92;
+    --accent: #b51686;    /* Rembrand magenta: labels and numbers */
+    --resolve: #7f19c2;   /* Rembrand purple: steps inside DaVinci Resolve */
+    --backstage: #0f766e; /* steps behind the scenes */
+    --orange: #b45309;
+    --yellow: #b45309;
+    --blue: #b51686;
+    --green: #15803d;
+    --pink: #be123c;
+    --red: #be123c;
+    --title-from: #1a0b2e;
+    --title-to: #4b2f95;
+    --sans: "Montserrat", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0f0719; color: var(--text); font-family: var(--sans); }
+  body { overflow: hidden; }
+  h1, h2, h3, p, ul, ol { margin: 0; }
+  ul, ol { padding: 0; list-style: none; }
+
+  /* ---------- Stage: a fixed 1280x720 canvas scaled to fit the window ---------- */
+  #stage {
+    position: absolute; top: 50%; left: 50%;
+    width: 1280px; height: 720px;
+    transform-origin: center; transform: translate(-50%, -50%) scale(var(--scale, 1));
+  }
+  .slide {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    padding: 56px 64px 48px;
+    background: var(--bg);
+    overflow: hidden;
+  }
+  .slide.active { display: flex; }
+
+  /* ---------- Type ---------- */
+  .eyebrow { color: var(--accent); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+  h1 { font-size: 54px; line-height: 1.12; font-weight: 700; }
+  h2 { font-size: 29px; line-height: 1.18; font-weight: 700; margin-top: 8px; }
+  .lead { color: var(--muted); font-size: 16px; line-height: 1.5; max-width: 980px; margin-top: 14px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .source { margin-top: auto; padding-top: 14px; color: var(--faint); font-size: 11px; }
+  strong { color: var(--text); font-weight: 600; }
+
+  /* ---------- Chrome: counter, progress, hint ---------- */
+  #progress { position: fixed; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width 200ms ease; z-index: 5; }
+  #counter { position: absolute; right: 64px; bottom: 22px; color: var(--faint); font-size: 12.5px; font-family: var(--mono); }
+  #hint { position: fixed; left: 16px; bottom: 12px; color: #7b6d92; font-size: 12px; z-index: 5; }
+
+  /* ---------- Shared pieces ---------- */
+  .tag {
+    display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: 12px;
+    background: color-mix(in srgb, var(--tone, var(--muted)) 17%, transparent); color: var(--tone, var(--muted));
+    font-size: 12px; font-weight: 600; white-space: nowrap;
+  }
+  .tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .fact { --tone: var(--green); } .reported { --tone: var(--blue); }
+  .proposal { --tone: var(--orange); } .plan { --tone: var(--muted); }
+  .card { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 22px 24px; box-shadow: 0 1px 3px rgba(26, 14, 46, 0.08); }
+  .grid { display: grid; gap: 18px; margin-top: 30px; }
+  .cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .card h3 { font-size: 17px; font-weight: 700; }
+  .card p { color: var(--muted); font-size: 13.5px; line-height: 1.55; margin-top: 8px; }
+  .card .big { font-size: 44px; line-height: 1.1; font-weight: 700; color: var(--accent); margin: 0 0 6px; }
+  .card .idx { color: var(--accent); font-size: 12px; font-weight: 700; margin: 0 0 8px; }
+
+  /* ---------- Title slide ---------- */
+  .title { justify-content: center; padding-left: 86px; background: linear-gradient(135deg, var(--title-from), var(--title-to)); }
+  .title .eyebrow { color: #f59ad0; }
+  .title h1 { color: #fff; max-width: 1000px; margin-top: 14px; }
+  .title .lead { color: #d9cfe8; font-size: 20px; max-width: 900px; margin-top: 20px; }
+  .title .meta { position: absolute; left: 86px; bottom: 44px; color: #b9abd0; font-size: 13px; }
+
+  /* ---------- Whisper flow diagram ---------- */
+  .lanes { display: flex; flex-direction: column; gap: 16px; margin-top: 30px; }
+  .lane { display: grid; grid-template-columns: 150px repeat(3, 1fr); gap: 14px; align-items: stretch; }
+  .lane-name { display: flex; align-items: center; color: var(--tone); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .box { position: relative; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 16px 18px; box-shadow: 0 1px 3px rgba(26, 14, 46, 0.08); }
+  .box b { display: block; font-size: 15.5px; font-weight: 700; padding-right: 22px; }
+  .box span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.45; margin-top: 5px; }
+  .box .num { position: absolute; top: 10px; right: 12px; color: var(--tone); font-family: var(--mono); font-size: 12px; font-weight: 700; margin: 0; }
+  .box:not(:last-child)::after { content: "→"; position: absolute; right: -13px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 14px; z-index: 1; }
+  .in-resolve { --tone: var(--resolve); } .backstage { --tone: var(--backstage); }
+  .dash { margin-top: 18px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--muted); font-size: 13.5px; }
+  .box .app { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--text); font-size: 12.5px; }
+  .box .app em { font-style: normal; color: var(--accent); font-weight: 600; }
+
+  /* ---------- Step slides ---------- */
+  .step { padding-top: 34px; }
+  .step-body { display: grid; grid-template-columns: 344px 1fr; gap: 34px; flex: 1; min-height: 0; margin-top: 18px; }
+  .step-text { display: flex; flex-direction: column; }
+  .step-num { color: var(--accent); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+  .step h2 { font-size: 27px; margin-top: 6px; }
+  .step ul { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+  .step li { position: relative; padding-left: 18px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .step li::before { content: ""; position: absolute; left: 0; top: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .link { margin-top: auto; padding: 13px 15px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--tone) 25%, var(--border)); background: color-mix(in srgb, var(--tone) 7%, var(--surface)); }
+  .link small { display: block; color: var(--tone); font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
+  .link p { color: var(--text); font-size: 13px; line-height: 1.45; margin-top: 5px; }
+  .shot { align-self: center; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 10px 30px rgba(26, 14, 46, 0.18); }
+  .shot .bar { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+  .shot .bar i { width: 9px; height: 9px; border-radius: 50%; background: #c9bcdd; }
+  .shot .bar span { margin-left: 10px; color: var(--faint); font-size: 11.5px; font-family: var(--mono); }
+  .shot img { display: block; width: 100%; height: auto; }
+
+  /* Mini-map: where this step sits in Whisper's nine-box flow */
+  .minimap { display: flex; align-items: center; gap: 5px; }
+  .minimap .seg { display: flex; gap: 4px; padding: 4px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
+  .minimap .dot { width: 26px; height: 20px; border-radius: 4px; background: var(--surface-2); color: var(--faint); font-family: var(--mono); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+  .minimap .dot.on { background: var(--tone); color: #fff; }
+  .minimap .label { color: var(--faint); font-size: 10.5px; font-weight: 700; text-transform: uppercase; margin-right: 8px; }
+  .minimap .extra { margin-left: 6px; padding: 0 10px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--faint); font-size: 11px; font-weight: 600; display: grid; place-items: center; }
+  .minimap .extra.on { border-color: var(--yellow); color: var(--yellow); background: color-mix(in srgb, var(--yellow) 10%, transparent); }
+
+  /* ---------- Tables ---------- */
+  table { width: 100%; border-collapse: collapse; margin-top: 26px; font-size: 13.5px; }
+  th { text-align: left; color: var(--accent); font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 0 14px 10px; border-bottom: 1px solid var(--border); }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--border); color: var(--muted); vertical-align: top; line-height: 1.4; }
+  td:first-child { color: var(--text); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  table.dense { margin-top: 20px; font-size: 13px; }
+  table.dense td { padding: 7px 14px; }
+  .yes { color: var(--green); font-weight: 600; } .part { color: var(--yellow); font-weight: 600; } .no { color: var(--pink); font-weight: 600; } .hid { color: var(--faint); font-weight: 600; }
+  .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: var(--tone); margin-right: 8px; vertical-align: -1px; }
+
+  /* ---------- Print: one slide per landscape page ---------- */
+  @page { size: 1280px 720px; margin: 0; }
+  @media print {
+    html, body { height: auto; overflow: visible; background: var(--bg); }
+    #stage { position: static; transform: none; width: 1280px; height: auto; }
+    .slide { position: relative; display: flex; width: 1280px; height: 720px; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #progress, #hint, #counter { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 1 -->
+  <section class="slide title">
+    <p class="eyebrow">Virtual production · VP Pipeline Studio</p>
+    <h1>From a marked shot to an approved result</h1>
+    <p class="lead">A working simulator of Whisper's Resolve round trip, shown on two Rumah Bekasi shots.</p>
+    <p class="meta">Rembrand AI &nbsp;·&nbsp; 29 November 2026 &nbsp;·&nbsp; Simulation: the model, Resolve and Unreal are stand-ins</p>
+  </section>
+
+  <!-- 2 -->
+  <section class="slide">
+    <p class="eyebrow">What this is</p>
+    <h2>A rehearsal space for the round trip</h2>
+    <p class="lead">The app follows Whisper's 11 Nov document, with every outside system replaced by a stand-in.</p>
+    <div class="grid cols-3">
+      <div class="card"><p class="big">4</p><h3>Screens</h3><p>Timeline, Jobs, Review and Pipeline. The training-data screen is built, but hidden from the menu.</p></div>
+      <div class="card"><p class="big">10</p><h3>Pipeline stages</h3><p>From reading the shot in Resolve to placing the result on V2. Each one is labelled by how proven it is.</p></div>
+      <div class="card"><p class="big">1</p><h3>Model plug-in point</h3><p>One interface with four methods. The rest of the code does not know which model is behind it.</p></div>
+    </div>
+    <p class="source">On the demo timeline no footage is read; its pictures are stills cut from the project decks. A shot folder's files are read and copied for the browser. No frame is generated.</p>
+  </section>
+
+  <!-- 3 -->
+  <section class="slide">
+    <p class="eyebrow">Whisper's flow</p>
+    <h2>One shot's path, as Whisper drew it</h2>
+    <div class="lanes">
+      <div class="lane in-resolve">
+        <div class="lane-name">In DaVinci Resolve</div>
+        <div class="box"><i class="num">1</i><b>Offline edit done</b><span>Post producer runs QC and decides which shots need work.</span></div>
+        <div class="box"><i class="num">2</i><b>Select shots</b><span>The user labels, marks or selects the shots to fix.</span></div>
+        <div class="box"><i class="num">3</i><b>Panel starts the job</b><span>Toggles, then confirm. From here it runs behind the scenes.</span></div>
+      </div>
+      <div class="lane backstage">
+        <div class="lane-name">Behind the scenes</div>
+        <div class="box"><i class="num">4</i><b>Pick up the V1 comp</b><span>Find its layers: camera raw, background and matte.</span></div>
+        <div class="box"><i class="num">5</i><b>AI toolchain</b><span>Generates background and beauty pass. On-prem or cloud: open.</span></div>
+        <div class="box"><i class="num">6</i><b>Recomposite</b><span>New background behind the original foreground. Method: open.</span></div>
+      </div>
+      <div class="lane in-resolve">
+        <div class="lane-name">Back in Resolve</div>
+        <div class="box"><i class="num">7</i><b>Target directory</b><span>The finished composite lands in a predetermined folder.</span></div>
+        <div class="box"><i class="num">8</i><b>Back on the timeline</b><span>Finished comp on V2. Original comp kept on V1.</span></div>
+        <div class="box"><i class="num">9</i><b>Notification</b><span>The user is told when the V2 comp has arrived.</span></div>
+      </div>
+    </div>
+    <p class="dash"><strong>Dashboard</strong> watches every job: in progress, stalled, needs a decision, broken, outlier.</p>
+    <p class="source">Source: "Path traced realism for virtual production", Akshat Singh, 11 Nov 2026, Figure 1. Status: Whisper's plan for the AI path, not built.</p>
+  </section>
+
+  <!-- 4 -->
+  <section class="slide">
+    <p class="eyebrow">The link</p>
+    <h2>Where each box lives in the app</h2>
+    <div class="lanes">
+      <div class="lane in-resolve">
+        <div class="lane-name">In DaVinci Resolve</div>
+        <div class="box"><i class="num">1</i><b>Offline edit done</b><p class="app"><em>Timeline</em> · viewer and Inspector</p></div>
+        <div class="box"><i class="num">2</i><b>Select shots</b><p class="app"><em>Timeline</em> · Mark for fix, clip turns orange</p></div>
+        <div class="box"><i class="num">3</i><b>Panel starts the job</b><p class="app"><em>Timeline</em> · Send panel and its toggles</p></div>
+      </div>
+      <div class="lane backstage">
+        <div class="lane-name">Behind the scenes</div>
+        <div class="box"><i class="num">4</i><b>Pick up the V1 comp</b><p class="app"><em>Jobs</em> · stages 1 and 2: read shot, locate layers</p></div>
+        <div class="box"><i class="num">5</i><b>AI toolchain</b><p class="app"><em>Jobs</em> · stages 3 to 7: Lumen to delivery checks</p></div>
+        <div class="box"><i class="num">6</i><b>Recomposite</b><p class="app"><em>Jobs</em> · stages 8 and 9: comp and quality score</p></div>
+      </div>
+      <div class="lane in-resolve">
+        <div class="lane-name">Back in Resolve</div>
+        <div class="box"><i class="num">7</i><b>Target directory</b><p class="app"><em>Jobs</em> · output path on the job</p></div>
+        <div class="box"><i class="num">8</i><b>Back on the timeline</b><p class="app"><em>Timeline</em> · stage 10, clip appears on V2</p></div>
+        <div class="box"><i class="num">9</i><b>Notification</b><p class="app"><em>Everywhere</em> · "ready for review" message</p></div>
+      </div>
+    </div>
+    <p class="dash"><strong>Dashboard</strong> is the <strong style="color: var(--accent)">Jobs</strong> screen. The <strong style="color: var(--accent)">Review</strong> screen is not in this figure: it is borrowed from Whisper's keying tool, which already has "approve or send back".</p>
+  </section>
+
+  <!-- 5 -->
+  <section class="slide">
+    <p class="eyebrow">The example</p>
+    <h2>BPJS episode 2: two shots to fix</h2>
+    <p class="lead">You are the post producer, with two backgrounds to fix.</p>
+    <table>
+      <thead><tr><th>Shot</th><th>Set</th><th>Length</th><th>What happens to it in this walkthrough</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">A_A002_0024</td><td>Rumah Bekasi (day)</td><td>125 frames · 5.0 s</td><td><span class="swatch" style="--tone: var(--green)"></span>Marked, processed, approved</td></tr>
+        <tr><td class="mono">B_B001_0004</td><td>Rumah Bekasi (night)</td><td>125 frames · 5.0 s</td><td><span class="swatch" style="--tone: var(--pink)"></span>Sent back, failed on the retry, then v01 restored</td></tr>
+      </tbody>
+    </table>
+    <p class="source">Both shots come from the two-shot Bekasi folder: plate, matte, Lumen, depth, normals, path trace and keyframe. Their place on the timeline is set by the app.</p>
+  </section>
+
+  <!-- 6: step 1 -->
+  <section class="slide step">
+    <div class="minimap" data-on="1"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 1 of 10</p>
+        <h2>Inspect the shot</h2>
+        <ul>
+          <li>Click a clip on the timeline to select it. Here: A_A002_0024, the day shot.</li>
+          <li>The Inspector shows timecode, length, format and the seven inputs the shot needs.</li>
+          <li>The tabs play the shot's own files: plate, matte, Lumen, depth, normals. Here: Lumen.</li>
+        </ul>
+        <div class="link in-resolve"><small>Whisper flow · box 1</small><p>"Post producer runs QC and decides which shots need work."</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Timeline</span></div><img src="01-inspect-shot.png" alt="Timeline screen showing the Lumen render of A_A002_0024, the day shot" /></figure>
+    </div>
+  </section>
+
+  <!-- 7: step 2 -->
+  <section class="slide step">
+    <div class="minimap" data-on="2,3"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 2 of 10</p>
+        <h2>Mark it, then set the panel</h2>
+        <ul>
+          <li>"Mark for fix" turns a clip orange. Both A_A002_0024 and B_B001_0004 are marked.</li>
+          <li>Options: the keyframe, keep the lighting or change the time of day, relight the foreground.</li>
+          <li>Only marked clips can be sent. Everything else is left alone.</li>
+        </ul>
+        <div class="link in-resolve"><small>Whisper flow · boxes 2 and 3</small><p>"Possible toggles: keep lighting and time of day or change it; relight the foreground. Confirm."</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Timeline</span></div><img src="02-mark-shots.png" alt="Both shots marked orange and the Send panel with its options" /></figure>
+    </div>
+  </section>
+
+  <!-- 8: step 3 -->
+  <section class="slide step">
+    <div class="minimap" data-on="3,4,5,6" data-extra="dashboard"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 3 of 10</p>
+        <h2>Send, then watch the queue</h2>
+        <ul>
+          <li>Press "Send 2 shots". From here it runs behind the scenes.</li>
+          <li>Two GPU workers take one shot each, so both run at once.</li>
+          <li>Each job shows its ten stages live, with what each stage takes in and makes.</li>
+        </ul>
+        <div class="link backstage"><small>Whisper flow · boxes 3 to 6 and the dashboard</small><p>"AI toolchain: generates background + beauty pass." The beauty pass is left out until its method is defined.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Jobs</span></div><img src="03-jobs-running.png" alt="Jobs screen with both shots running, one on each worker" /></figure>
+    </div>
+  </section>
+
+  <!-- 9: step 4 -->
+  <section class="slide step">
+    <div class="minimap" data-on="7,8,9"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 4 of 10</p>
+        <h2>Results land on V2</h2>
+        <ul>
+          <li>Each finished shot gets an "AI v01" clip on V2, exactly above its original.</li>
+          <li>The viewer now shows the V2 result of A_A002_0024. The original stays on V1.</li>
+          <li>A message says each shot is ready for review.</li>
+        </ul>
+        <div class="link in-resolve"><small>Whisper flow · boxes 7 to 9</small><p>"The original comp on V1 stays untouched, and the finished composite arrives beside it on V2."</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Timeline</span></div><img src="04-results-on-v2.png" alt="Timeline with two purple result clips on V2, above both shots" /></figure>
+    </div>
+  </section>
+
+  <!-- 10: step 5 -->
+  <section class="slide step">
+    <div class="minimap" data-on="" data-extra="review"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 5 of 10</p>
+        <h2>Compare and approve</h2>
+        <ul>
+          <li>Play the shot or step one frame at a time. Both sides stay on the same frame.</li>
+          <li>Drag the handle to wipe between the original and the result of A_A002_0024.</li>
+          <li>"Approve" turns the clip green. All seven delivery checks passed.</li>
+        </ul>
+        <div class="link" style="--tone: var(--yellow)"><small>From Whisper's keying tool · review side by side</small><p>"Compare with the production comp. Approve, or send back with a note."</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Review</span></div><img src="05-review-compare.png" alt="Review screen for A_A002_0024 with the player, the version list and a before and after wipe" /></figure>
+    </div>
+  </section>
+
+  <!-- 11: step 6 -->
+  <section class="slide step">
+    <div class="minimap" data-on="" data-extra="review"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 6 of 10</p>
+        <h2>Send one back with a note</h2>
+        <ul>
+          <li>Sending back requires a note, so the next attempt has something to act on.</li>
+          <li>B_B001_0004, the night shot: "Background plants are too bright compared with the Lumen grade."</li>
+          <li>The result is removed from V2. The original shows again.</li>
+        </ul>
+        <div class="link" style="--tone: var(--yellow)"><small>Echoes real feedback · 10 Nov deck</small><p>Reviewers noted that the path tracer turns the background trees bright where Lumen has them dark.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Review</span></div><img src="06-send-back-with-note.png" alt="Review screen for B_B001_0004 with a note typed before sending it back" /></figure>
+    </div>
+  </section>
+
+  <!-- 12: step 7 -->
+  <section class="slide step">
+    <div class="minimap" data-on="8" data-extra="review"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 7 of 10</p>
+        <h2>The timeline tells the story</h2>
+        <ul>
+          <li>Green: A_A002_0024 is approved and its result stays on V2.</li>
+          <li>Pink: B_B001_0004 was sent back. Its note shows in the Inspector.</li>
+          <li>Purple, seen in step 4, means on V2 and waiting for a decision.</li>
+        </ul>
+        <div class="link in-resolve"><small>Whisper flow · box 8</small><p>Orange and yellow are Whisper's colours. Blue, purple, green and pink are this app's own choice.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Timeline</span></div><img src="07-timeline-after-review.png" alt="Timeline after review: A_A002_0024 green, B_B001_0004 pink with its note" /></figure>
+    </div>
+  </section>
+
+  <!-- 13: step 8 -->
+  <section class="slide step">
+    <div class="minimap" data-on="5" data-extra="qc"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 8 of 10</p>
+        <h2>A bad output is stopped</h2>
+        <ul>
+          <li>B_B001_0004 is sent again with "Test a failure": the model returns one frame too few.</li>
+          <li>The delivery checks fail: "Frame count: expected 125, got 124".</li>
+          <li>Nothing reaches V2. The dashboard asks for a technical decision: retry or drop.</li>
+        </ul>
+        <div class="link" style="--tone: var(--yellow)"><small>From Whisper's keying tool · automatic QC</small><p>"Frame counts and timecode. Pass or warn goes to review; a fail is stopped."</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Jobs</span></div><img src="08-failure-caught-by-checks.png" alt="Jobs screen: the retry of B_B001_0004 fails the frame-count check" /></figure>
+    </div>
+  </section>
+
+  <!-- 14: step 9 -->
+  <section class="slide step">
+    <div class="minimap" data-on="8" data-extra="review"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 9 of 10</p>
+        <h2>Go back to an earlier version</h2>
+        <ul>
+          <li>Every job is a version. The Review screen lists them and marks the one on V2.</li>
+          <li>The retry of B_B001_0004 failed, so "Restore" puts v01 back on V2 with one click.</li>
+          <li>A restored version waits for a fresh review, whatever was decided before.</li>
+        </ul>
+        <div class="link" style="--tone: var(--yellow)"><small>Not in Whisper's documents · added by Rembrand</small><p>A suggestion from us, so an editor can step back when a newer attempt is worse or fails.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Review</span></div><img src="09-restore-version.png" alt="Review screen: B_B001_0004 v01 restored to V2, v02 marked failed" /></figure>
+    </div>
+  </section>
+
+  <!-- 15: step 10 -->
+  <section class="slide step">
+    <div class="minimap" data-on="" data-extra="dashboard"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 10 of 10</p>
+        <h2>The dashboard names the problem</h2>
+        <ul>
+          <li>Stalled: B_B001_0004 v03 reported no progress for six seconds.</li>
+          <li>Outlier: A_A002_0024 v02 scores far worse than its first version.</li>
+          <li>Success criteria sit beside it: first-pass acceptance, turnaround, quality, GPU time.</li>
+        </ul>
+        <div class="link backstage"><small>Whisper document · sections 2.1 and 3</small><p>"In progress, stalled, needs a creative or technical decision, broken, outlier." The stall and the outlier here are forced by test switches.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Jobs</span></div><img src="10-dashboard-states.png" alt="Jobs screen: B_B001_0004 stalled, A_A002_0024 an outlier, and the success criteria" /></figure>
+    </div>
+  </section>
+
+  <!-- 15 -->
+  <!-- real files 1 -->
+  <section class="slide step">
+    <div class="minimap" data-on="1,2"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Real files · 1 of 4</p>
+        <h2>Start from a folder of files</h2>
+        <ul>
+          <li>"Open shot folder" takes one folder path. Nothing is uploaded or copied.</li>
+          <li>The app finds each shot's plate, matte, camera track, Lumen, path trace and keyframe by their folders.</li>
+          <li>"Check folder" shows what was found. Here both A_A002_0024 and B_B001_0004 are ready.</li>
+        </ul>
+        <div class="link" style="--tone: var(--yellow)"><small>Rembrand suggestion · folder layout</small><p>Until Resolve is connected, this is how real files get in. The folder is the two-shot Bekasi delivery.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Timeline</span></div><img src="11-open-shot-folder.png" alt="Dialog that checks the Bekasi folder and finds both shots ready" /></figure>
+    </div>
+  </section>
+
+  <!-- real files 2 -->
+  <section class="slide step">
+    <div class="minimap" data-on="4"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Real files · 2 of 4</p>
+        <h2>Check the inputs before sending</h2>
+        <ul>
+          <li>Seven checks per shot: plate, matte, Unreal take, camera track, path-traced keyframe, frame range and format.</li>
+          <li>To show the check, the take and the keyframe of B_B001_0004 were taken out.</li>
+          <li>"Fix" lets the user pick the take in place; "Import" takes the keyframe.</li>
+        </ul>
+        <div class="link backstage"><small>Whisper flow · box 4</small><p>"Find its layers: camera raw, background and matte." The keying tool lets the user confirm the match; this list does the same job.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Timeline</span></div><img src="12-preflight-fix.png" alt="Inspector for B_B001_0004 listing seven input checks, with the Unreal take and the path-traced keyframe missing" /></figure>
+    </div>
+  </section>
+
+  <!-- real files 3 -->
+  <section class="slide step">
+    <div class="minimap" data-on="4"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Real files · 3 of 4</p>
+        <h2>Give the path-traced keyframe</h2>
+        <ul>
+          <li>The app is not connected to Unreal, so the user gives one path-traced still per shot.</li>
+          <li>Here: B_B001_0004's own still. Its file name carries 09:21:12:15, so it lands on frame 63.</li>
+          <li>The model then spreads that frame's look over the shot. The model is still simulated.</li>
+        </ul>
+        <div class="link" style="--tone: var(--yellow)"><small>Rembrand suggestion · no Unreal yet</small><p>A stand-in for rendering the keyframe in the pipeline. The app does not check that the picture is path traced or matches the Lumen frame.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Timeline</span></div><img src="14-import-keyframe.png" alt="Inspector for B_B001_0004 with the keyframe import form and the shot&#x27;s own path-traced still chosen" /></figure>
+    </div>
+  </section>
+
+  <!-- real files 4 -->
+  <section class="slide step">
+    <div class="minimap" data-on="3"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Real files · 4 of 4</p>
+        <h2>Only the broken shot is held back</h2>
+        <ul>
+          <li>A_A002_0024 has all seven inputs. It is ticked and ready.</li>
+          <li>B_B001_0004 still has no Unreal take. It is unticked, with the reason beside it.</li>
+          <li>"Send 1 shot" sends the one that is ready.</li>
+        </ul>
+        <div class="link" style="--tone: var(--yellow)"><small>Rembrand suggestion · not from Whisper</small><p>A gap in one shot should not stop a batch. The backend refuses a shot with a gap as well.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Timeline</span></div><img src="13-blocked-shot.png" alt="Send panel with A_A002_0024 ticked and B_B001_0004 unticked with the reason Missing: unreal take" /></figure>
+    </div>
+  </section>
+
+  <!-- real shots 1 -->
+  <section class="slide step">
+    <div class="minimap" data-on="5"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Real shots · 1 of 3</p>
+        <h2>Watch the model's output arrive</h2>
+        <ul>
+          <li>The shot is B_B001_0004 from the two-shot Bekasi folder, opened as delivered.</li>
+          <li>While the model works, the viewer shows each frame as it is reported done, with the count, speed and time left.</li>
+          <li>The white mark on the strip is the keyframe, shown at the top right.</li>
+        </ul>
+        <div class="link" style="--tone: var(--yellow)"><small>Simulated run · real frames</small><p>The frames are the path-traced video in the folder, which the model is being trained to produce. No frame is generated, and the pace is invented.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Timeline</span></div><img src="15-propagation-live.png" alt="Viewer showing frame 54 of 125 of the model output arriving, with a progress strip, speed, time left and the keyframe inset" /></figure>
+    </div>
+  </section>
+
+  <!-- real shots 2 -->
+  <section class="slide step">
+    <div class="minimap" data-on="7,8,9"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Real shots · 2 of 3</p>
+        <h2>The result lands on V2 as video</h2>
+        <ul>
+          <li>The path-traced video comes back as the model's output. The seven delivery checks are read from the file, and pass.</li>
+          <li>The app puts the plate over it through the matte and places "AI v01" on V2.</li>
+          <li>Every view of the shot now plays as video.</li>
+        </ul>
+        <div class="link" style="--tone: var(--yellow)"><small>Made by this app · a plain composite</small><p>A green despill and nothing else: no edge work, no grade. Enough to judge the background, not a finished comp.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Timeline</span></div><img src="16-bekasi-result.png" alt="Timeline with an AI v01 clip on V2 above the shot, and the viewer playing the new composite" /></figure>
+    </div>
+  </section>
+
+  <!-- real shots 3 -->
+  <section class="slide step">
+    <div class="minimap" data-on="" data-extra="review"></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Real shots · 3 of 3</p>
+        <h2>Review against the on-set comp</h2>
+        <ul>
+          <li>The wipe compares the comp recorded on set with the new one, on the same frame.</li>
+          <li>The delivery checks beside it show values read from both files.</li>
+          <li>Approve, or send back with a note, as on the demo timeline.</li>
+        </ul>
+        <div class="link" style="--tone: var(--yellow)"><small>Read with care</small><p>"V1 original" here is the on-set comp, not the edit's V1. Both files carry no colour tags, so that check cannot tell them apart. The score is invented.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Review</span></div><img src="17-bekasi-review.png" alt="Review screen with a wipe between the on-set comp and the new composite, and the delivery checks beside it" /></figure>
+    </div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Coverage</p>
+    <h2>What the app covers, and what it does not yet</h2>
+    <table class="dense">
+      <thead><tr><th style="width: 30%">From Whisper's documents</th><th style="width: 13%">In the app</th><th>Detail</th></tr></thead>
+      <tbody>
+        <tr><td>Mark shots, start from a panel</td><td class="yes">Yes</td><td>Toggles for keyframe, lighting, time of day and foreground.</td></tr>
+        <tr><td>One job per shot on a farm</td><td class="yes">Yes</td><td>Two stand-in workers; extra jobs queue.</td></tr>
+        <tr><td>Result on V2, original kept on V1</td><td class="yes">Yes</td><td>Same timecode and length, enforced by the delivery checks.</td></tr>
+        <tr><td>Approve or send back with a note</td><td class="yes">Yes</td><td>App reviews after placing on V2; the keying tool reviews before.</td></tr>
+        <tr><td>Play the shot, keep every version</td><td class="part">Partly</td><td>Player and version list work. The clips are held stills, not footage.</td></tr>
+        <tr><td>Dashboard: the five states</td><td class="yes">Yes</td><td>In progress, stalled, decision needed, broken, outlier.</td></tr>
+        <tr><td>Success criteria, latency and cost</td><td class="part">Partly</td><td>All shown, but scores and GPU prices are stand-ins.</td></tr>
+        <tr><td>Beauty pass, foreground relight</td><td class="part">Partly</td><td>Present as a stage and a toggle. The method is not defined.</td></tr>
+        <tr><td>Confirm the layer match</td><td class="part">Partly</td><td>Pre-flight lists what was found and holds back a shot with a gap.</td></tr>
+        <tr><td>Path-traced keyframe</td><td class="part">Partly</td><td>Imported by the user as a still. Not rendered by the pipeline.</td></tr>
+        <tr><td>Self-healing and priority</td><td class="no">Not yet</td><td>Retry is manual. No way to move a job to the front.</td></tr>
+        <tr><td>Training pairs, gate and light pattern</td><td class="hid">Hidden</td><td>Built, but left out of the menu: it is not part of a shot's path.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 16 -->
+  <section class="slide">
+    <p class="eyebrow">Read with care</p>
+    <h2>What is real here, and what is not</h2>
+    <div class="grid cols-2">
+      <div class="card">
+        <h3>Real logic in the app</h3>
+        <p><strong>Delivery checks.</strong> Seven values are compared with the original. For a delivered folder they are read from the files.</p>
+        <p><strong>State rules.</strong> Only marked shots can be sent. A send-back needs a note and removes the result.</p>
+        <p><strong>Dashboard rules.</strong> Stalled, outlier and decision states are worked out from the jobs.</p>
+        <p><strong>Pre-flight.</strong> Files in an opened shot folder are checked on disk, and a shot waits for its keyframe.</p>
+      </div>
+      <div class="card">
+        <h3>Simulated</h3>
+        <p><strong>The Rembrand model.</strong> Returns an answer after a delay. For a delivered folder it hands back the path-traced video; on the demo timeline, stills from the decks.</p>
+        <p><strong>DaVinci Resolve.</strong> An in-memory timeline. A real adapter is written, but not yet run against Resolve.</p>
+        <p><strong>Unreal Engine.</strong> A timed stand-in. Stage timings are quoted from the documents, not measured.</p>
+        <p><strong>Scores.</strong> Three shots show the LPIPS reported by Rembrand. The others are invented.</p>
+      </div>
+    </div>
+    <table style="margin-top: 22px; font-size: 13px;">
+      <tbody>
+        <tr><td style="width: 24%"><span class="tag fact">Fact</span></td><td>Works today, independent of the proposal. Example: reading a clip from Resolve.</td></tr>
+        <tr><td><span class="tag reported">Rembrand-reported</span></td><td>Measured by Rembrand, not yet verified by Whisper. Example: render timings.</td></tr>
+        <tr><td><span class="tag proposal">Rembrand proposal</span></td><td>The proposed method, not accepted yet. Example: propagating the keyframe look.</td></tr>
+        <tr><td><span class="tag plan">Planned</span></td><td>Planned integration, not built. Example: placing results on V2 from the AI path.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 17 -->
+  <section class="slide">
+    <p class="eyebrow">Next</p>
+    <h2>From simulator to a real proof of concept</h2>
+    <div class="grid cols-3">
+      <div class="card"><p class="idx">01</p><h3>Connect the model</h3><p>Fill in the four methods of the model adapter and switch one setting. No other code changes.</p></div>
+      <div class="card"><p class="idx">02</p><h3>Test with Resolve</h3><p>The adapter is written and tested against a fake. Run it on a machine with Resolve and fix what differs.</p></div>
+      <div class="card"><p class="idx">03</p><h3>Solve the mapping</h3><p>Resolve knows the filmed clip. The model needs the matching Unreal take and camera track. This link is still open.</p></div>
+    </div>
+    <div class="grid cols-3" style="margin-top: 18px;">
+      <div class="card"><h3>Remember naming rules</h3><p>After one fix in pre-flight, apply the same rule to the other shots.</p></div>
+      <div class="card"><h3>Agree the review order</h3><p>Review before the result reaches Resolve, or after it lands on V2.</p></div>
+      <div class="card"><h3>Get the missing files</h3><p>Two shots arrived. Still missing: model output, the edit's V1 comp and a Resolve timeline.</p></div>
+    </div>
+  </section>
+
+  <div id="counter"></div>
+</div>
+<div id="progress"></div>
+<div id="hint">← → or click to move · F for full screen · P to print or save as PDF</div>
+
+<script>
+(() => {
+  const STAGE_W = 1280, STAGE_H = 720;
+  const stage = document.getElementById("stage");
+  const slides = [...document.querySelectorAll(".slide")];
+  const counter = document.getElementById("counter");
+  const progress = document.getElementById("progress");
+
+  // ---- Mini-map: nine boxes in three groups, mirroring Whisper's figure ----
+  const GROUPS = [
+    { tone: "var(--resolve)", boxes: [1, 2, 3] },
+    { tone: "var(--backstage)", boxes: [4, 5, 6] },
+    { tone: "var(--resolve)", boxes: [7, 8, 9] },
+  ];
+  const EXTRAS = { dashboard: "Dashboard", review: "Review gate", qc: "QC gate" };
+
+  document.querySelectorAll(".minimap").forEach((map) => {
+    const on = new Set((map.dataset.on || "").split(",").filter(Boolean).map(Number));
+    const extra = map.dataset.extra;
+    const label = '<span class="label">Whisper flow</span>';
+    const groups = GROUPS.map(({ tone, boxes }) => {
+      const dots = boxes
+        .map((n) => `<span class="dot${on.has(n) ? " on" : ""}">${n}</span>`)
+        .join("");
+      return `<span class="seg" style="--tone: ${tone}">${dots}</span>`;
+    }).join('<span style="color: var(--faint)">→</span>');
+    const extras = Object.entries(EXTRAS)
+      .map(([key, text]) => `<span class="extra${key === extra ? " on" : ""}">${text}</span>`)
+      .join("");
+    map.innerHTML = label + groups + extras;
+  });
+
+  // ---- Navigation ----
+  let index = 0;
+  const clamp = (n) => Math.max(0, Math.min(slides.length - 1, n));
+
+  function show(next) {
+    index = clamp(next);
+    slides.forEach((slide, i) => slide.classList.toggle("active", i === index));
+    counter.textContent = `${String(index + 1).padStart(2, "0")} / ${slides.length}`;
+    progress.style.width = `${((index + 1) / slides.length) * 100}%`;
+    history.replaceState(null, "", `#${index + 1}`);
+  }
+
+  function fit() {
+    const scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+    stage.style.setProperty("--scale", scale);
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(event.key)) show(index + 1);
+    else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(event.key)) show(index - 1);
+    else if (event.key === "Home") show(0);
+    else if (event.key === "End") show(slides.length - 1);
+    else if (event.key.toLowerCase() === "f") document.documentElement.requestFullscreen?.();
+    else if (event.key.toLowerCase() === "p") window.print();
+  });
+  document.addEventListener("click", (event) => {
+    show(index + (event.clientX < window.innerWidth * 0.3 ? -1 : 1));
+  });
+  window.addEventListener("resize", fit);
+
+  const slideFromHash = () => Number(location.hash.slice(1)) - 1 || 0;
+  window.addEventListener("hashchange", () => show(slideFromHash()));
+
+  fit();
+  show(slideFromHash());
+})();
+</script>
+</body>
+</html>

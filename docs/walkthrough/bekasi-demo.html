@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VP Pipeline Studio: two Rumah Bekasi shots</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  /* Colours, type and proportions follow the Rembrand decks in doc/ (27 Oct update, 10 Nov response). */
+  :root {
+    --bg: #faf7fd;
+    --surface: #ffffff;
+    --surface-2: #f1ebf8;
+    --border: #d9cfe8;
+    --text: #1a0e2e;
+    --muted: #4a3d5e;
+    --faint: #7b6d92;
+    --accent: #b51686;    /* Rembrand magenta: labels and numbers */
+    --resolve: #7f19c2;   /* Rembrand purple: steps inside DaVinci Resolve */
+    --backstage: #0f766e; /* steps behind the scenes */
+    --orange: #b45309;
+    --yellow: #b45309;
+    --blue: #b51686;
+    --green: #15803d;
+    --pink: #be123c;
+    --red: #be123c;
+    --title-from: #1a0b2e;
+    --title-to: #4b2f95;
+    --sans: "Montserrat", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0f0719; color: var(--text); font-family: var(--sans); }
+  body { overflow: hidden; }
+  h1, h2, h3, p, ul, ol { margin: 0; }
+  ul, ol { padding: 0; list-style: none; }
+
+  /* ---------- Stage: a fixed 1280x720 canvas scaled to fit the window ---------- */
+  #stage {
+    position: absolute; top: 50%; left: 50%;
+    width: 1280px; height: 720px;
+    transform-origin: center; transform: translate(-50%, -50%) scale(var(--scale, 1));
+  }
+  .slide {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    padding: 56px 64px 48px;
+    background: var(--bg);
+    overflow: hidden;
+  }
+  .slide.active { display: flex; }
+
+  /* ---------- Type ---------- */
+  .eyebrow { color: var(--accent); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+  h1 { font-size: 54px; line-height: 1.12; font-weight: 700; }
+  h2 { font-size: 29px; line-height: 1.18; font-weight: 700; margin-top: 8px; }
+  .lead { color: var(--muted); font-size: 16px; line-height: 1.5; max-width: 980px; margin-top: 14px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .source { margin-top: auto; padding-top: 14px; color: var(--faint); font-size: 11px; }
+  strong { color: var(--text); font-weight: 600; }
+
+  /* ---------- Chrome: counter, progress, hint ---------- */
+  #progress { position: fixed; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width 200ms ease; z-index: 5; }
+  #counter { position: absolute; right: 64px; bottom: 22px; color: var(--faint); font-size: 12.5px; font-family: var(--mono); }
+  #hint { position: fixed; left: 16px; bottom: 12px; color: #7b6d92; font-size: 12px; z-index: 5; }
+
+  /* ---------- Shared pieces ---------- */
+  .tag {
+    display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: 12px;
+    background: color-mix(in srgb, var(--tone, var(--muted)) 17%, transparent); color: var(--tone, var(--muted));
+    font-size: 12px; font-weight: 600; white-space: nowrap;
+  }
+  .tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .fact { --tone: var(--green); } .reported { --tone: var(--blue); }
+  .proposal { --tone: var(--orange); } .plan { --tone: var(--muted); }
+  .card { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 22px 24px; box-shadow: 0 1px 3px rgba(26, 14, 46, 0.08); }
+  .grid { display: grid; gap: 18px; margin-top: 30px; }
+  .cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .card h3 { font-size: 17px; font-weight: 700; }
+  .card p { color: var(--muted); font-size: 13.5px; line-height: 1.55; margin-top: 8px; }
+  .card .big { font-size: 44px; line-height: 1.1; font-weight: 700; color: var(--accent); margin: 0 0 6px; }
+  .card .idx { color: var(--accent); font-size: 12px; font-weight: 700; margin: 0 0 8px; }
+
+  /* ---------- Title slide ---------- */
+  .title { justify-content: center; padding-left: 86px; background: linear-gradient(135deg, var(--title-from), var(--title-to)); }
+  .title .eyebrow { color: #f59ad0; }
+  .title h1 { color: #fff; max-width: 1000px; margin-top: 14px; }
+  .title .lead { color: #d9cfe8; font-size: 20px; max-width: 900px; margin-top: 20px; }
+  .title .meta { position: absolute; left: 86px; bottom: 44px; color: #b9abd0; font-size: 13px; }
+
+  /* ---------- Whisper flow diagram ---------- */
+  .lanes { display: flex; flex-direction: column; gap: 16px; margin-top: 30px; }
+  .lane { display: grid; grid-template-columns: 150px repeat(3, 1fr); gap: 14px; align-items: stretch; }
+  .lane-name { display: flex; align-items: center; color: var(--tone); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .box { position: relative; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 16px 18px; box-shadow: 0 1px 3px rgba(26, 14, 46, 0.08); }
+  .box b { display: block; font-size: 15.5px; font-weight: 700; padding-right: 22px; }
+  .box span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.45; margin-top: 5px; }
+  .box .num { position: absolute; top: 10px; right: 12px; color: var(--tone); font-family: var(--mono); font-size: 12px; font-weight: 700; margin: 0; }
+  .box:not(:last-child)::after { content: "→"; position: absolute; right: -13px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 14px; z-index: 1; }
+  .in-resolve { --tone: var(--resolve); } .backstage { --tone: var(--backstage); }
+  .dash { margin-top: 18px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--muted); font-size: 13.5px; }
+  .box .app { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--text); font-size: 12.5px; }
+  .box .app em { font-style: normal; color: var(--accent); font-weight: 600; }
+
+  /* ---------- Step slides ---------- */
+  .step { padding-top: 34px; }
+  .step-body { display: grid; grid-template-columns: 344px 1fr; gap: 34px; flex: 1; min-height: 0; margin-top: 18px; }
+  .step-text { display: flex; flex-direction: column; }
+  .step-num { color: var(--accent); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+  .step h2 { font-size: 27px; margin-top: 6px; }
+  .step ul { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+  .step li { position: relative; padding-left: 18px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .step li::before { content: ""; position: absolute; left: 0; top: 9px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .link { margin-top: auto; padding: 13px 15px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--tone) 25%, var(--border)); background: color-mix(in srgb, var(--tone) 7%, var(--surface)); }
+  .link small { display: block; color: var(--tone); font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
+  .link p { color: var(--text); font-size: 13px; line-height: 1.45; margin-top: 5px; }
+  .shot { align-self: center; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 10px 30px rgba(26, 14, 46, 0.18); }
+  .shot .bar { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+  .shot .bar i { width: 9px; height: 9px; border-radius: 50%; background: #c9bcdd; }
+  .shot .bar span { margin-left: 10px; color: var(--faint); font-size: 11.5px; font-family: var(--mono); }
+  .shot img { display: block; width: 100%; height: auto; }
+
+  /* Mini-map: where this step sits in Whisper's nine-box flow */
+  .minimap { display: flex; align-items: center; gap: 5px; }
+  .minimap .seg { display: flex; gap: 4px; padding: 4px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
+  .minimap .dot { width: 26px; height: 20px; border-radius: 4px; background: var(--surface-2); color: var(--faint); font-family: var(--mono); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+  .minimap .dot.on { background: var(--tone); color: #fff; }
+  .minimap .label { color: var(--faint); font-size: 10.5px; font-weight: 700; text-transform: uppercase; margin-right: 8px; }
+  .minimap .extra { margin-left: 6px; padding: 0 10px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--faint); font-size: 11px; font-weight: 600; display: grid; place-items: center; }
+  .minimap .extra.on { border-color: var(--yellow); color: var(--yellow); background: color-mix(in srgb, var(--yellow) 10%, transparent); }
+
+  /* ---------- Tables ---------- */
+  table { width: 100%; border-collapse: collapse; margin-top: 26px; font-size: 13.5px; }
+  th { text-align: left; color: var(--accent); font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 0 14px 10px; border-bottom: 1px solid var(--border); }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--border); color: var(--muted); vertical-align: top; line-height: 1.4; }
+  td:first-child { color: var(--text); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  table.dense { margin-top: 20px; font-size: 13px; }
+  table.dense td { padding: 7px 14px; }
+  .yes { color: var(--green); font-weight: 600; } .part { color: var(--yellow); font-weight: 600; } .no { color: var(--pink); font-weight: 600; } .hid { color: var(--faint); font-weight: 600; }
+  .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: var(--tone); margin-right: 8px; vertical-align: -1px; }
+
+  /* ---------- Print: one slide per landscape page ---------- */
+  @page { size: 1280px 720px; margin: 0; }
+  @media print {
+    html, body { height: auto; overflow: visible; background: var(--bg); }
+    #stage { position: static; transform: none; width: 1280px; height: auto; }
+    .slide { position: relative; display: flex; width: 1280px; height: 720px; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #progress, #hint, #counter { display: none; }
+  }
+
+  /* ---------- Two-shot demo ---------- */
+  .dots { display: flex; gap: 6px; }
+  .dots span { width: 34px; height: 24px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--faint); font-family: var(--mono); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+  .dots .on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pic { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--border); border-radius: 6px; }
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 26px; }
+  .shots .card { padding: 16px; }
+  .shots .kind { color: var(--accent); font-size: 11px; font-weight: 700; text-transform: uppercase; margin-top: 14px; }
+  .shots h3 { font-family: var(--mono); font-size: 19px; margin-top: 4px; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 310px); gap: 16px 26px; justify-content: center; margin-top: 22px; }
+  .tiles figure { margin: 0; }
+  .tiles figcaption { margin-top: 6px; color: var(--muted); font-size: 12px; }
+  .tiles b { color: var(--text); margin-right: 6px; }
+  .compare { display: grid; grid-template-columns: 130px 400px 400px; gap: 14px 20px; justify-content: center; align-items: center; margin-top: 20px; }
+  .compare .row { color: var(--accent); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .compare figure { position: relative; margin: 0; }
+  .compare figcaption { position: absolute; top: 9px; left: 9px; padding: 3px 9px; border-radius: 5px; background: rgba(26, 14, 46, 0.78); color: #fff; font-size: 11px; font-weight: 600; }
+  .ok { display: inline-block; margin-top: 18px; padding: 6px 14px; border-radius: 14px; background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green); font-size: 12.5px; font-weight: 700; align-self: flex-start; }
+  td.v { font-family: var(--mono); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <section class="slide title">
+    <p class="eyebrow">Virtual production · VP Pipeline Studio</p>
+    <h1>Path-traced realism on two Rumah Bekasi shots</h1>
+    <p class="lead">From the shot folder to an approved result on V2.</p>
+    <p class="meta">Rembrand AI   ·   30 November 2026</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">The demo</p>
+    <h2>Two shots, chosen to be different</h2>
+    <div class="shots">
+      <div class="card"><img class="pic" src="demo/A_A002_0024_comp_v1.jpg" alt="On-set comp of A_A002_0024" />
+        <p class="kind">Day · moving camera</p><h3>A_A002_0024</h3><p>Two actors by the garage, Episode 2. The camera tilts during the shot. Timecode 14:38:04:19 to 14:38:09:18.</p></div>
+      <div class="card"><img class="pic" src="demo/B_B001_0004_comp_v1.jpg" alt="On-set comp of B_B001_0004" />
+        <p class="kind">Night · static camera</p><h3>B_B001_0004</h3><p>Two actors and a motorbike in front of the house, Episode 1. Timecode 09:21:10:03 to 09:21:15:02.</p></div>
+    </div>
+    <p class="source">Both shots: 125 frames · 5 seconds · 25 fps · 1920x1080 · Rumah Bekasi (BPJS)</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">What goes in</p>
+    <h2>What each shot comes with</h2>
+    <div class="tiles">
+      <figure><img class="pic" src="demo/A_A002_0024_plate.jpg" alt="Plate of A_A002_0024" /><figcaption><b>Plate</b>the filmed foreground on green</figcaption></figure>
+      <figure><img class="pic" src="demo/A_A002_0024_matte.jpg" alt="Matte of A_A002_0024" /><figcaption><b>Matte</b>where the foreground is</figcaption></figure>
+      <figure><img class="pic" src="demo/A_A002_0024_lumen.jpg" alt="Lumen of A_A002_0024" /><figcaption><b>Lumen</b>the real-time background</figcaption></figure>
+      <figure><img class="pic" src="demo/A_A002_0024_depth.jpg" alt="Depth of A_A002_0024" /><figcaption><b>Depth</b>distance from the camera</figcaption></figure>
+      <figure><img class="pic" src="demo/A_A002_0024_normals.jpg" alt="Normals of A_A002_0024" /><figcaption><b>Normals</b>which way each surface faces</figcaption></figure>
+      <figure><img class="pic" src="demo/A_A002_0024_keyframe.jpg" alt="Path-traced keyframe of A_A002_0024" /><figcaption><b>Path-traced keyframe</b>the look to carry</figcaption></figure>
+    </div>
+    <p class="source">Shown: A_A002_0024. B_B001_0004 comes with the same set, plus the camera track and the Unreal take for both.</p>
+  </section>
+
+  <section class="slide step">
+    <div class="dots"><span class="on">1</span><span class="">2</span><span class="">3</span><span class="">4</span><span class="">5</span><span class="">6</span><span class="">7</span><span class="">8</span></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 1 of 8</p>
+        <h2>Open the shot folder</h2>
+        <ul>
+          <li>One folder path is all it takes. Nothing is uploaded or copied.</li>
+          <li>The app finds each shot's plate, matte, Unreal take, camera track and keyframe.</li>
+          <li>Both shots are ready to send.</li>
+        </ul>
+        <div class="link" style="--tone: var(--resolve)"><small>What is checked</small><p>Seven inputs per shot, on disk, before anything is sent.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>VP Pipeline Studio</span></div><img src="demo/01-open-folder.png" alt="Dialog listing the two Bekasi shots with every input found and both ready to send" /></figure>
+    </div>
+  </section>
+
+  <section class="slide step">
+    <div class="dots"><span class="">1</span><span class="on">2</span><span class="">3</span><span class="">4</span><span class="">5</span><span class="">6</span><span class="">7</span><span class="">8</span></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 2 of 8</p>
+        <h2>Check the inputs, mark the shot</h2>
+        <ul>
+          <li>The Inspector lists the seven inputs of the selected shot.</li>
+          <li>"Mark for fix" turns the clip orange and adds it to the Send panel.</li>
+          <li>A shot with a gap would be held back, with the reason beside it.</li>
+        </ul>
+        <div class="link" style="--tone: var(--resolve)"><small>The keyframe</small><p>One path-traced still per shot, here frame 63 of 125. Its look is what gets carried across the shot.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>VP Pipeline Studio</span></div><img src="demo/02-inputs.png" alt="Timeline with both shots marked orange and the Inspector listing seven inputs for the selected shot" /></figure>
+    </div>
+  </section>
+
+  <section class="slide step">
+    <div class="dots"><span class="">1</span><span class="">2</span><span class="on">3</span><span class="">4</span><span class="">5</span><span class="">6</span><span class="">7</span><span class="">8</span></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 3 of 8</p>
+        <h2>Send both shots</h2>
+        <ul>
+          <li>Both marked shots are ticked in the Send panel.</li>
+          <li>Keep the lighting as shot, or change the time of day.</li>
+          <li>"Send 2 shots" starts one job per shot.</li>
+        </ul>
+        <div class="link" style="--tone: var(--resolve)"><small>One job per shot</small><p>Two workers take one shot each, so both run at the same time.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>VP Pipeline Studio</span></div><img src="demo/03-send.png" alt="Send panel with both shots ticked, the keyframe and lighting choices, and a Send 2 shots button" /></figure>
+    </div>
+  </section>
+
+  <section class="slide step">
+    <div class="dots"><span class="">1</span><span class="">2</span><span class="">3</span><span class="on">4</span><span class="">5</span><span class="">6</span><span class="">7</span><span class="">8</span></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 4 of 8</p>
+        <h2>Watch the look arrive</h2>
+        <ul>
+          <li>The viewer shows each frame as it is reported done.</li>
+          <li>The frame count, speed and time left sit under the picture.</li>
+          <li>The white mark on the strip is the keyframe, shown at the top right.</li>
+        </ul>
+        <div class="link" style="--tone: var(--resolve)"><small>B_B001_0004 · night</small><p>The static night shot, part-way through its 125 frames.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>VP Pipeline Studio</span></div><img src="demo/04-live-night.png" alt="Viewer showing the night shot at frame 55 of 125 with a progress strip and the keyframe inset" /></figure>
+    </div>
+  </section>
+
+  <section class="slide step">
+    <div class="dots"><span class="">1</span><span class="">2</span><span class="">3</span><span class="">4</span><span class="on">5</span><span class="">6</span><span class="">7</span><span class="">8</span></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 5 of 8</p>
+        <h2>The moving shot runs alongside</h2>
+        <ul>
+          <li>A_A002_0024 runs at the same time on the second worker.</li>
+          <li>Select a clip on the timeline to watch its frames.</li>
+          <li>Blue clips are being processed.</li>
+        </ul>
+        <div class="link" style="--tone: var(--resolve)"><small>A_A002_0024 · day</small><p>The camera tilts during this shot. The keyframe sits in the middle of the move.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>VP Pipeline Studio</span></div><img src="demo/05-live-day.png" alt="Viewer showing the day shot at frame 37 of 125 while both clips are blue on the timeline" /></figure>
+    </div>
+  </section>
+
+  <section class="slide step">
+    <div class="dots"><span class="">1</span><span class="">2</span><span class="">3</span><span class="">4</span><span class="">5</span><span class="on">6</span><span class="">7</span><span class="">8</span></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 6 of 8</p>
+        <h2>The result lands on V2</h2>
+        <ul>
+          <li>Each finished shot gets an "AI v01" clip on V2, exactly above its original.</li>
+          <li>The plate is put back over the new background through the matte.</li>
+          <li>The original stays untouched on V1.</li>
+        </ul>
+        <div class="link" style="--tone: var(--resolve)"><small>Checked before it lands</small><p>Frame count, timecode, frame rate, resolution, colourspace, codec and bit depth are compared with the plate.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>VP Pipeline Studio</span></div><img src="demo/06-result.png" alt="Timeline with an AI v01 clip on V2 above each shot and the viewer playing the new composite" /></figure>
+    </div>
+  </section>
+
+  <section class="slide step">
+    <div class="dots"><span class="">1</span><span class="">2</span><span class="">3</span><span class="">4</span><span class="">5</span><span class="">6</span><span class="on">7</span><span class="">8</span></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 7 of 8</p>
+        <h2>Compare and decide</h2>
+        <ul>
+          <li>Drag the handle to wipe between the original and the result.</li>
+          <li>Play, or step one frame at a time. Both sides stay on the same frame.</li>
+          <li>Approve, or send back with a note.</li>
+        </ul>
+        <div class="link" style="--tone: var(--resolve)"><small>Side by side</small><p>Left: the comp recorded on set. Right: the new comp.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>VP Pipeline Studio</span></div><img src="demo/07-review.png" alt="Review screen with a wipe between the on-set comp and the new comp, and the delivery checks beside it" /></figure>
+    </div>
+  </section>
+
+  <section class="slide step">
+    <div class="dots"><span class="">1</span><span class="">2</span><span class="">3</span><span class="">4</span><span class="">5</span><span class="">6</span><span class="">7</span><span class="on">8</span></div>
+    <div class="step-body">
+      <div class="step-text">
+        <p class="step-num">Step 8 of 8</p>
+        <h2>Approved</h2>
+        <ul>
+          <li>Both clips turn green. The results stay on V2.</li>
+          <li>Every version of a shot is kept and can be restored.</li>
+          <li>The edit carries on with the new comps.</li>
+        </ul>
+        <div class="link" style="--tone: var(--resolve)"><small>Colours on the timeline</small><p>Orange: marked. Blue: processing. Purple: in review. Green: approved.</p></div>
+      </div>
+      <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>VP Pipeline Studio</span></div><img src="demo/08-approved.png" alt="Timeline with both shots and both results green after approval" /></figure>
+    </div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Before and after</p>
+    <h2>B_B001_0004: night, static camera</h2>
+    <div class="compare">
+      <p class="row">Background</p>
+      <figure><img class="pic" src="demo/B_B001_0004_lumen.jpg" alt="Lumen of B_B001_0004" /><figcaption>Before · Lumen</figcaption></figure>
+      <figure><img class="pic" src="demo/B_B001_0004_result.jpg" alt="Path-traced look of B_B001_0004" /><figcaption>After · Path-traced look</figcaption></figure>
+      <p class="row">Final picture</p>
+      <figure><img class="pic" src="demo/B_B001_0004_comp_v1.jpg" alt="On-set comp of B_B001_0004" /><figcaption>Before · On-set comp</figcaption></figure>
+      <figure><img class="pic" src="demo/B_B001_0004_comp_v2.jpg" alt="New comp of B_B001_0004" /><figcaption>After · New comp</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Before and after</p>
+    <h2>A_A002_0024: day, moving camera</h2>
+    <div class="compare">
+      <p class="row">Background</p>
+      <figure><img class="pic" src="demo/A_A002_0024_lumen.jpg" alt="Lumen of A_A002_0024" /><figcaption>Before · Lumen</figcaption></figure>
+      <figure><img class="pic" src="demo/A_A002_0024_result.jpg" alt="Path-traced look of A_A002_0024" /><figcaption>After · Path-traced look</figcaption></figure>
+      <p class="row">Final picture</p>
+      <figure><img class="pic" src="demo/A_A002_0024_comp_v1.jpg" alt="On-set comp of A_A002_0024" /><figcaption>Before · On-set comp</figcaption></figure>
+      <figure><img class="pic" src="demo/A_A002_0024_comp_v2.jpg" alt="New comp of A_A002_0024" /><figcaption>After · New comp</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Delivery</p>
+    <h2>Both results match their plates</h2>
+    <p class="lead">Seven values of each result are read from the file and compared with the plate. A mismatch stops the shot before it reaches V2.</p>
+    <table class="dense">
+      <thead><tr><th>Check</th><th>A_A002_0024 plate</th><th>A_A002_0024 result</th><th>B_B001_0004 plate</th><th>B_B001_0004 result</th></tr></thead>
+      <tbody>
+        <tr><td>Frame count</td><td class="v">125</td><td class="v">125</td><td class="v">125</td><td class="v">125</td></tr>
+        <tr><td>Start timecode</td><td class="v">01:00:00:00</td><td class="v">01:00:00:00</td><td class="v">01:00:05:00</td><td class="v">01:00:05:00</td></tr>
+        <tr><td>Frame rate</td><td class="v">25 fps</td><td class="v">25 fps</td><td class="v">25 fps</td><td class="v">25 fps</td></tr>
+        <tr><td>Resolution</td><td class="v">1920x1080</td><td class="v">1920x1080</td><td class="v">1920x1080</td><td class="v">1920x1080</td></tr>
+        <tr><td>Colourspace</td><td class="v">Untagged</td><td class="v">Untagged</td><td class="v">Untagged</td><td class="v">Untagged</td></tr>
+        <tr><td>Codec</td><td class="v">Apple ProRes</td><td class="v">Apple ProRes</td><td class="v">Apple ProRes</td><td class="v">Apple ProRes</td></tr>
+        <tr><td>Bit depth</td><td class="v">10-bit</td><td class="v">10-bit</td><td class="v">10-bit</td><td class="v">10-bit</td></tr>
+      </tbody>
+    </table>
+    <p class="ok">All seven match on both shots</p>
+  </section>
+
+  <section class="slide">
+    <p class="eyebrow">Next</p>
+    <h2>What comes next</h2>
+    <div class="grid cols-3">
+      <div class="card"><p class="idx">01</p><h3>More shots</h3><p>Run the same path on shots with a time-of-day change, heavy foliage and glass.</p></div>
+      <div class="card"><p class="idx">02</p><h3>Inside DaVinci Resolve</h3><p>Mark shots and receive results on the real timeline, not from a folder.</p></div>
+      <div class="card"><p class="idx">03</p><h3>Keyframes from the pipeline</h3><p>Render the path-traced keyframe automatically, so the user supplies nothing.</p></div>
+    </div>
+  </section>
+  <div id="counter"></div>
+</div>
+<div id="progress"></div>
+<div id="hint">← → or click to move · F for full screen · P to print or save as PDF</div>
+
+<script>
+(() => {
+  const STAGE_W = 1280, STAGE_H = 720;
+  const stage = document.getElementById("stage");
+  const slides = [...document.querySelectorAll(".slide")];
+  const counter = document.getElementById("counter");
+  const progress = document.getElementById("progress");
+
+  // ---- Mini-map: nine boxes in three groups, mirroring Whisper's figure ----
+  const GROUPS = [
+    { tone: "var(--resolve)", boxes: [1, 2, 3] },
+    { tone: "var(--backstage)", boxes: [4, 5, 6] },
+    { tone: "var(--resolve)", boxes: [7, 8, 9] },
+  ];
+  const EXTRAS = { dashboard: "Dashboard", review: "Review gate", qc: "QC gate" };
+
+  document.querySelectorAll(".minimap").forEach((map) => {
+    const on = new Set((map.dataset.on || "").split(",").filter(Boolean).map(Number));
+    const extra = map.dataset.extra;
+    const label = '<span class="label">Whisper flow</span>';
+    const groups = GROUPS.map(({ tone, boxes }) => {
+      const dots = boxes
+        .map((n) => `<span class="dot${on.has(n) ? " on" : ""}">${n}</span>`)
+        .join("");
+      return `<span class="seg" style="--tone: ${tone}">${dots}</span>`;
+    }).join('<span style="color: var(--faint)">→</span>');
+    const extras = Object.entries(EXTRAS)
+      .map(([key, text]) => `<span class="extra${key === extra ? " on" : ""}">${text}</span>`)
+      .join("");
+    map.innerHTML = label + groups + extras;
+  });
+
+  // ---- Navigation ----
+  let index = 0;
+  const clamp = (n) => Math.max(0, Math.min(slides.length - 1, n));
+
+  function show(next) {
+    index = clamp(next);
+    slides.forEach((slide, i) => slide.classList.toggle("active", i === index));
+    counter.textContent = `${String(index + 1).padStart(2, "0")} / ${slides.length}`;
+    progress.style.width = `${((index + 1) / slides.length) * 100}%`;
+    history.replaceState(null, "", `#${index + 1}`);
+  }
+
+  function fit() {
+    const scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+    stage.style.setProperty("--scale", scale);
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(event.key)) show(index + 1);
+    else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(event.key)) show(index - 1);
+    else if (event.key === "Home") show(0);
+    else if (event.key === "End") show(slides.length - 1);
+    else if (event.key.toLowerCase() === "f") document.documentElement.requestFullscreen?.();
+    else if (event.key.toLowerCase() === "p") window.print();
+  });
+  document.addEventListener("click", (event) => {
+    show(index + (event.clientX < window.innerWidth * 0.3 ? -1 : 1));
+  });
+  window.addEventListener("resize", fit);
+
+  const slideFromHash = () => Number(location.hash.slice(1)) - 1 || 0;
+  window.addEventListener("hashchange", () => show(slideFromHash()));
+
+  fit();
+  show(slideFromHash());
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,338 @@
+[
+  {
+    "id": "pair_01",
+    "shot_name": "BPJS-UE-A002_03",
+    "set_name": "Rumah Bekasi (day)",
+    "scene": "villa_day",
+    "source": "ftv",
+    "frame_count": 1,
+    "lumen_path": "/Game/BPJS_EPS2_Lumen/BPJS-UE-A002_03_12-07-18-05",
+    "pathtrace_path": "/Game/BPJS_EPS2_PT/BPJS-UE-A002_03_12-07-18-05",
+    "lighting": {
+      "sun_inclination_deg": 52,
+      "cloud_cover": "clear",
+      "atmosphere": "clear",
+      "luminance": 100,
+      "lumen_ratio_stops": 2.0,
+      "ratio_stops": 3.4
+    },
+    "materials_checked": true,
+    "status": "accepted",
+    "review": {
+      "decision": "approve",
+      "reviewer": "Seed data",
+      "note": null
+    },
+    "stills": {
+      "lumen": "/media/bekasi/takes/BPJS-UE-A002_03/lumen.jpg",
+      "pathtrace": "/media/bekasi/takes/BPJS-UE-A002_03/pathtrace.jpg"
+    },
+    "stills_source": "Status deck of 24 Nov 2026 (Rembrand renders of the Whisper project)",
+    "brightness": {
+      "pathtrace_vs_lumen_pct": 27,
+      "before_tuning_pct": null,
+      "source": "Measured by this project from the two stills"
+    }
+  },
+  {
+    "id": "pair_02",
+    "shot_name": "BPJS-UE-A002_16",
+    "set_name": "Rumah Bekasi (day)",
+    "scene": "villa_day",
+    "source": "ftv",
+    "frame_count": 1,
+    "lumen_path": "/Game/BPJS_EPS2_Lumen/BPJS-UE-A002_16_13-52-28-20",
+    "pathtrace_path": "/Game/BPJS_EPS2_PT/BPJS-UE-A002_16_13-52-28-20",
+    "lighting": {
+      "sun_inclination_deg": 48,
+      "cloud_cover": "clear",
+      "atmosphere": "clear",
+      "luminance": 100,
+      "lumen_ratio_stops": 2.0,
+      "ratio_stops": 3.1
+    },
+    "materials_checked": true,
+    "status": "accepted",
+    "review": {
+      "decision": "approve",
+      "reviewer": "Seed data",
+      "note": null
+    },
+    "stills": {
+      "lumen": "/media/bekasi/takes/BPJS-UE-A002_16/lumen.jpg",
+      "pathtrace": "/media/bekasi/takes/BPJS-UE-A002_16/pathtrace.jpg"
+    },
+    "stills_source": "Status deck of 24 Nov 2026 (Rembrand renders of the Whisper project)",
+    "brightness": {
+      "pathtrace_vs_lumen_pct": 21,
+      "before_tuning_pct": null,
+      "source": "Measured by this project from the two stills"
+    }
+  },
+  {
+    "id": "pair_03",
+    "shot_name": "A_A002_0024",
+    "set_name": "Rumah Bekasi (day)",
+    "scene": "villa_day",
+    "source": "ftv",
+    "frame_count": 125,
+    "lumen_path": "/mnt/nas/dataset/A_A002_0024/lumen.mov",
+    "pathtrace_path": "/mnt/nas/dataset/A_A002_0024/pathtrace.mov",
+    "lighting": {
+      "sun_inclination_deg": 35,
+      "cloud_cover": "clear",
+      "atmosphere": "hazy",
+      "luminance": 92,
+      "lumen_ratio_stops": 1.8,
+      "ratio_stops": null
+    },
+    "status": "needs_tuning",
+    "stills": {
+      "lumen": "/media/bekasi/shot45/tuning_lumen.jpg",
+      "pathtrace_before": "/media/bekasi/shot45/tuning_pathtrace_before.jpg",
+      "pathtrace": "/media/bekasi/shot45/tuning_pathtrace_after.jpg"
+    },
+    "stills_source": "Round 105 deck (16 Nov 2026)",
+    "brightness": {
+      "pathtrace_vs_lumen_pct": 18,
+      "before_tuning_pct": 19,
+      "source": "Reported by Rembrand in the Round 105 deck"
+    }
+  },
+  {
+    "id": "pair_04",
+    "shot_name": "BPJS-UE-A002_25",
+    "set_name": "Rumah Bekasi (day)",
+    "scene": "villa_day",
+    "source": "mbi",
+    "frame_count": 1,
+    "lumen_path": "/Game/BPJS_EPS2_Lumen/BPJS-UE-A002_25_14-39-37-19",
+    "pathtrace_path": "/Game/BPJS_EPS2_PT/BPJS-UE-A002_25_14-39-37-19",
+    "lighting": {
+      "sun_inclination_deg": 40,
+      "cloud_cover": "partly_cloudy",
+      "atmosphere": "clear",
+      "luminance": 85,
+      "lumen_ratio_stops": 1.5,
+      "ratio_stops": 1.9
+    },
+    "materials_checked": true,
+    "status": "accepted",
+    "review": {
+      "decision": "approve",
+      "reviewer": "Seed data",
+      "note": null
+    },
+    "stills": {
+      "lumen": "/media/bekasi/takes/BPJS-UE-A002_25/lumen.jpg",
+      "pathtrace": "/media/bekasi/takes/BPJS-UE-A002_25/pathtrace.jpg"
+    },
+    "stills_source": "Status deck of 24 Nov 2026 (Rembrand renders of the Whisper project)",
+    "brightness": {
+      "pathtrace_vs_lumen_pct": 32,
+      "before_tuning_pct": null,
+      "source": "Measured by this project from the two stills"
+    }
+  },
+  {
+    "id": "pair_05",
+    "shot_name": "BPJS-UE-B002_20",
+    "set_name": "Rumah Bekasi (day)",
+    "scene": "villa_day",
+    "source": "mbi",
+    "frame_count": 1,
+    "lumen_path": "/Game/BPJS_EPS2_Lumen/BPJS-UE-B002_20_14-25-20-17",
+    "pathtrace_path": "/Game/BPJS_EPS2_PT/BPJS-UE-B002_20_14-25-20-17",
+    "lighting": {
+      "sun_inclination_deg": 12,
+      "cloud_cover": "overcast",
+      "atmosphere": "hazy",
+      "luminance": 60,
+      "lumen_ratio_stops": 1.0,
+      "ratio_stops": 0.2
+    },
+    "materials_checked": true,
+    "status": "accepted",
+    "review": {
+      "decision": "approve",
+      "reviewer": "Seed data",
+      "note": null
+    },
+    "stills": {
+      "lumen": "/media/bekasi/takes/BPJS-UE-B002_20/lumen.jpg",
+      "pathtrace": "/media/bekasi/takes/BPJS-UE-B002_20/pathtrace.jpg"
+    },
+    "stills_source": "Status deck of 24 Nov 2026 (Rembrand renders of the Whisper project)",
+    "brightness": {
+      "pathtrace_vs_lumen_pct": 16,
+      "before_tuning_pct": null,
+      "source": "Measured by this project from the two stills"
+    }
+  },
+  {
+    "id": "pair_06",
+    "shot_name": "BPJS-UE-B002_22",
+    "set_name": "Rumah Bekasi (day)",
+    "scene": "villa_day",
+    "source": "mbi",
+    "frame_count": 1,
+    "lumen_path": "/Game/BPJS_EPS2_Lumen/BPJS-UE-B002_22_14-40-17-19",
+    "pathtrace_path": "/Game/BPJS_EPS2_PT/BPJS-UE-B002_22_14-40-17-19",
+    "lighting": {
+      "sun_inclination_deg": 10,
+      "cloud_cover": "overcast",
+      "atmosphere": "hazy",
+      "luminance": 58,
+      "lumen_ratio_stops": 1.0,
+      "ratio_stops": 0.1
+    },
+    "materials_checked": true,
+    "status": "accepted",
+    "review": {
+      "decision": "approve",
+      "reviewer": "Seed data",
+      "note": null
+    },
+    "stills": {
+      "lumen": "/media/bekasi/takes/BPJS-UE-B002_22/lumen.jpg",
+      "pathtrace": "/media/bekasi/takes/BPJS-UE-B002_22/pathtrace.jpg"
+    },
+    "stills_source": "Status deck of 24 Nov 2026 (Rembrand renders of the Whisper project)",
+    "brightness": {
+      "pathtrace_vs_lumen_pct": 45,
+      "before_tuning_pct": null,
+      "source": "Measured by this project from the two stills"
+    }
+  },
+  {
+    "id": "pair_07",
+    "shot_name": "BPJS-UE-B002_23",
+    "set_name": "Rumah Bekasi (day)",
+    "scene": "villa_day",
+    "source": "test_shoot",
+    "frame_count": 1,
+    "lumen_path": "/Game/BPJS_EPS2_Lumen/BPJS-UE-B002_23_14-49-28-06",
+    "pathtrace_path": "/Game/BPJS_EPS2_PT/BPJS-UE-B002_23_14-49-28-06",
+    "lighting": {
+      "sun_inclination_deg": 15,
+      "cloud_cover": "overcast",
+      "atmosphere": "clear",
+      "luminance": 62,
+      "lumen_ratio_stops": 1.0,
+      "ratio_stops": 0.3
+    },
+    "materials_checked": true,
+    "status": "accepted",
+    "review": {
+      "decision": "approve",
+      "reviewer": "Seed data",
+      "note": null
+    },
+    "stills": {
+      "lumen": "/media/bekasi/takes/BPJS-UE-B002_23/lumen.jpg",
+      "pathtrace": "/media/bekasi/takes/BPJS-UE-B002_23/pathtrace.jpg"
+    },
+    "stills_source": "Status deck of 24 Nov 2026 (Rembrand renders of the Whisper project)",
+    "brightness": {
+      "pathtrace_vs_lumen_pct": 20,
+      "before_tuning_pct": null,
+      "source": "Measured by this project from the two stills"
+    }
+  },
+  {
+    "id": "pair_08",
+    "shot_name": "B_B002_0004",
+    "set_name": "Rumah Bekasi (day)",
+    "scene": "villa_day",
+    "source": "test_shoot",
+    "frame_count": 125,
+    "lumen_path": "/mnt/nas/dataset/B_B002_0004/lumen.mov",
+    "pathtrace_path": "/mnt/nas/dataset/B_B002_0004/pathtrace.mov",
+    "lighting": {
+      "sun_inclination_deg": 14,
+      "cloud_cover": "overcast",
+      "atmosphere": "clear",
+      "luminance": 61,
+      "lumen_ratio_stops": 1.0,
+      "ratio_stops": null
+    },
+    "status": "needs_tuning",
+    "stills": {
+      "lumen": "/media/bekasi/shot42/tuning_lumen.jpg",
+      "pathtrace_before": "/media/bekasi/shot42/tuning_pathtrace_before.jpg",
+      "pathtrace": "/media/bekasi/shot42/tuning_pathtrace_after.jpg"
+    },
+    "stills_source": "Round 105 deck (16 Nov 2026)",
+    "brightness": {
+      "pathtrace_vs_lumen_pct": 13,
+      "before_tuning_pct": 15,
+      "source": "Reported by Rembrand in the Round 105 deck"
+    }
+  },
+  {
+    "id": "pair_09",
+    "shot_name": "BPJS-UE-B002_09",
+    "set_name": "Rumah Bekasi (day)",
+    "scene": "villa_day",
+    "source": "ftv",
+    "frame_count": 1,
+    "lumen_path": "/Game/BPJS_EPS2_Lumen/BPJS-UE-B002_09_13-34-24-03",
+    "pathtrace_path": "/Game/BPJS_EPS2_PT/BPJS-UE-B002_09_13-34-24-03",
+    "lighting": {
+      "sun_inclination_deg": 44,
+      "cloud_cover": "partly_cloudy",
+      "atmosphere": "clear",
+      "luminance": 88,
+      "lumen_ratio_stops": 1.5,
+      "ratio_stops": 2.2
+    },
+    "materials_checked": true,
+    "status": "awaiting_gate",
+    "stills": {
+      "lumen": "/media/bekasi/takes/BPJS-UE-B002_09/lumen.jpg",
+      "pathtrace": "/media/bekasi/takes/BPJS-UE-B002_09/pathtrace.jpg"
+    },
+    "stills_source": "Status deck of 24 Nov 2026 (Rembrand renders of the Whisper project)",
+    "brightness": {
+      "pathtrace_vs_lumen_pct": 29,
+      "before_tuning_pct": null,
+      "source": "Measured by this project from the two stills"
+    }
+  },
+  {
+    "id": "pair_10",
+    "shot_name": "B_B001_0004",
+    "set_name": "Rumah Bekasi (night)",
+    "scene": "street_night",
+    "source": "ftv",
+    "frame_count": 125,
+    "lumen_path": "/mnt/nas/dataset/B_B001_0004/lumen.mov",
+    "pathtrace_path": "/mnt/nas/dataset/B_B001_0004/pathtrace.mov",
+    "lighting": {
+      "sun_inclination_deg": 60,
+      "cloud_cover": "clear",
+      "atmosphere": "clear",
+      "luminance": 104,
+      "lumen_ratio_stops": 2.0,
+      "ratio_stops": 4.6
+    },
+    "materials_checked": true,
+    "status": "rejected",
+    "review": {
+      "decision": "reject",
+      "reviewer": "Seed data",
+      "note": "Shadows are too hard against the Lumen grade. Lower the ratio."
+    },
+    "stills": {
+      "lumen": "/media/bekasi/shot38/tuning_lumen.jpg",
+      "pathtrace_before": "/media/bekasi/shot38/tuning_pathtrace_before.jpg",
+      "pathtrace": "/media/bekasi/shot38/tuning_pathtrace_after.jpg"
+    },
+    "stills_source": "Round 105 deck (16 Nov 2026)",
+    "brightness": {
+      "pathtrace_vs_lumen_pct": 0,
+      "before_tuning_pct": 37,
+      "source": "Reported by Rembrand in the Round 105 deck"
+    }
+  }
+]
