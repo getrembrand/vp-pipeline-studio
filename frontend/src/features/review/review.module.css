@@ -1,6 +1,10 @@
 .page {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr) 380px;
+  grid-template-columns: clamp(190px, 15vw, 280px) minmax(0, 1fr) clamp(
+      340px,
+      26vw,
+      460px
+    );
   gap: var(--space-4);
   height: 100%;
   min-height: 520px;
@@ -70,7 +74,6 @@
 .compare {
   position: relative;
   width: 100%;
-  max-width: min(100%, calc((100vh - 240px) * 16 / 9));
   aspect-ratio: 16 / 9;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -187,27 +190,44 @@
   resize: vertical;
 }
 
+/* The optional action sits on the left; the two decisions stay together on the right. */
 .formActions {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  justify-content: space-between;
   gap: var(--space-2);
 }
 
-@media (max-width: 1200px) {
-  .page {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-  }
+/* Send back and Approve stay side by side, on the right, on whichever row they land. */
+.decisions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
 }
 
 /* ---- Player ---- */
+/* The room left for the picture and its controls. They take the largest size that fits. */
 .player {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 220px;
+  border-radius: var(--radius-sm);
+  container-type: size;
+}
+
+.playerInner {
+  --controls: 0px;
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: var(--space-3);
-  width: 100%;
-  border-radius: var(--radius-sm);
+  width: min(100cqw, calc((100cqh - var(--controls)) * 16 / 9));
+}
+
+/* Room kept under the picture for the transport bar, which may wrap onto two rows. */
+.withTransport {
+  --controls: 76px;
 }
 
 .player:focus-visible {
@@ -221,11 +241,6 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  max-width: min(100%, calc((100vh - 300px) * 16 / 9));
-}
-
-.player .compare {
-  max-width: min(100%, calc((100vh - 300px) * 16 / 9));
 }
 
 .transportButtons {
@@ -303,4 +318,54 @@
   color: var(--state-approved);
   font-size: var(--text-xs);
   font-weight: 600;
+}
+
+/* Narrower screens: the queue moves above, and the picture sits beside the decision. */
+@media (max-width: 1280px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr) clamp(340px, 34vw, 400px);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .page > :first-child {
+    grid-column: 1 / -1;
+    max-height: 132px;
+  }
+
+  .queue {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+}
+
+/* Stacked: the page is as tall as its content, so the picture takes the full width. */
+@media (max-width: 900px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    height: auto;
+  }
+
+  .page > :first-child {
+    max-height: none;
+  }
+
+  .stage {
+    height: auto;
+  }
+
+  .player {
+    flex: none;
+    min-height: 0;
+    container-type: inline-size;
+  }
+
+  .playerInner {
+    width: 100%;
+  }
+
+  .side {
+    overflow: visible;
+  }
 }

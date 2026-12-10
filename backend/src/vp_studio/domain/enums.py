@@ -25,6 +25,8 @@ SUBMITTABLE_CLIP_STATUSES = frozenset({ClipStatus.MARKED, ClipStatus.REJECTED})
 class JobStatus(str, Enum):
     QUEUED = "queued"
     RUNNING = "running"
+    # The keyframe is made and the job waits: propagate it, or replace it with your own.
+    KEYFRAME_REVIEW = "keyframe_review"
     AWAITING_REVIEW = "awaiting_review"
     APPROVED = "approved"
     REJECTED = "rejected"
@@ -61,7 +63,9 @@ class KeyframeSource(str, Enum):
     """How the single reference frame is produced."""
 
     PATH_TRACED = "path_traced"  # Unreal path tracer, low samples + denoiser
-    IMAGE_LORA = "image_lora"  # Image model predicts it from the Lumen frame
+    # TraceLift, the keyframe model, makes it from the Lumen frame. The value is the
+    # model's working name and is kept because stored jobs and shot folders use it.
+    IMAGE_LORA = "image_lora"
 
 
 class FaultInjection(str, Enum):
@@ -164,6 +168,7 @@ class InputStatus(str, Enum):
 
     OK = "ok"
     MISSING = "missing"
+    OPTIONAL = "optional"  # not there, and only needed for one of the choices
     ASSUMED = "assumed"  # demo data: named, but nothing on disk to check
 
 

@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import type { Clip, Job, StageDefinition } from "@/api/types";
 import {
@@ -12,7 +13,10 @@ import {
   stillFor,
   videoFor,
 } from "@/components/ScenePreview/stills";
-import { EmptyState, Panel, ProgressBar } from "@/components/ui";
+import { Button, EmptyState, Panel, ProgressBar } from "@/components/ui";
+import { KeyframeStep } from "@/features/steps/KeyframeStep";
+import { canRelight, RelightButton } from "@/features/steps/RelightButton";
+import { StepStrip } from "@/features/steps/StepStrip";
 import { framesToTimecode } from "@/lib/timecode";
 import { currentStage, jobProgress } from "@/lib/status";
 
@@ -23,6 +27,8 @@ import {
   type ViewMode,
 } from "./passes";
 import { PropagationView } from "./PropagationView";
+import stepStyles from "@/features/steps/steps.module.css";
+
 import styles from "./timeline.module.css";
 
 const UNAVAILABLE: Record<Exclude<Availability, "ready">, string> = {
@@ -58,7 +64,7 @@ export function Viewer({
     );
   }
 
-  const keyframe = latestJob?.options.keyframe_source ?? "path_traced";
+  const keyframe = latestJob?.options.keyframe_source ?? "image_lora";
   const stateOf = (option: (typeof VIEW_OPTIONS)[number]) =>
     availability(option, clip, latestJob, keyframe);
   const selected =
@@ -81,6 +87,18 @@ export function Viewer({
       ? runningStage
       : undefined;
   const videoSrc = videoFor(clip, pass, keyframe);
+  // The job's own keyframe is the one shown: it may be a still uploaded during the run.
+  const stillSrc =
+    (pass === "keyframe" ? latestJob?.keyframe_url : null) ??
+    stillFor(clip, pass, keyframe);
+  // The job stops here until the user has looked at the keyframe.
+  const deciding =
+    latestJob?.status === "keyframe_review" ? latestJob : undefined;
+  const showSteps =
+    latestJob &&
+    !["approved", "rejected", "cancelled", "superseded"].includes(
+      latestJob.status,
+    );
   const runningTitle = stages.find(
     (stage) => stage.key === runningStage?.key,
   )?.title;
@@ -123,84 +141,113 @@ export function Viewer({
       }
     >
       <div className={styles.stage}>
-        <div className={styles.frame}>
-          {propagating && outputVideo ? (
-            <PropagationView
-              clip={clip}
-              fps={fps}
-              stage={propagating}
-              outputSrc={outputVideo}
-              inputStill={clip.stills.lumen}
-              keyframeSrc={stillFor(clip, "keyframe", keyframe)}
-              depthSrc={clip.stills.depth}
-              normalsSrc={clip.stills.normals}
-            />
-          ) : videoSrc ? (
-            <video
-              key={videoSrc}
-              className={styles.image}
-              src={videoSrc}
-              poster={stillFor(clip, pass, keyframe)}
-              controls
-              loop
-              muted
-              playsInline
-              preload="metadata"
-            />
-          ) : (
-            <ScenePreview
-              scene={clip.scene}
-              pass={pass}
-              src={stillFor(clip, pass, keyframe)}
-              className={styles.image}
-            />
-          )}
-          {!propagating && (
-            <span className={styles.frameTag}>
-              {active.mode === "auto"
-                ? showingResult
-                  ? "V2 result"
-                  : "V1 original"
-                : active.label}
-            </span>
-          )}
-          {running && !propagating && (
-            <div className={styles.overlay}>
-              <span>{runningTitle ?? "Starting"}</span>
-              <ProgressBar
-                value={jobProgress(running)}
-                color="var(--state-processing)"
-              />
+        {showSteps && <StepStrip job={latestJob} />}
+        {deciding ? (
+          <KeyframeStep job={deciding} clip={clip} />
+        ) : (
+          <>
+            <div className={styles.fit}>
+              <div className={styles.frame}>
+                {propagating && outputVideo ? (
+                  <PropagationView
+                    clip={clip}
+                    fps={fps}
+                    stage={propagating}
+                    outputSrc={outputVideo}
+                    inputStill={clip.stills.lumen}
+                    keyframeFrame={
+                      latestJob?.keyframe?.frame_index ?? clip.keyframe_frame
+                    }
+                    keyframeSrc={
+                      latestJob?.keyframe_url ??
+                      stillFor(clip, "keyframe", keyframe)
+                    }
+                  />
+                ) : videoSrc ? (
+                  <video
+                    key={videoSrc}
+                    className={styles.image}
+                    src={videoSrc}
+                    poster={stillSrc}
+                    controls
+                    loop
+                    muted
+                    playsInline
+                    preload="metadata"
+                  />
+                ) : (
+                  <ScenePreview
+                    scene={clip.scene}
+                    pass={pass}
+                    src={stillSrc}
+                    className={styles.image}
+                  />
+                )}
+                {!propagating && (
+                  <span className={styles.frameTag}>
+                    {active.mode === "auto"
+                      ? showingResult
+                        ? "V2 result"
+                        : "V1 original"
+                      : active.label}
+                  </span>
+                )}
+                {running && !propagating && (
+                  <div className={styles.overlay}>
+                    <span>{runningTitle ?? "Starting"}</span>
+                    <ProgressBar
+                      value={jobProgress(running)}
+                      color="var(--state-processing)"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
-          )}
-        </div>
-        <p className={styles.caption}>
-          {active.caption}{" "}
-          <span className={styles.disclaimer} data-sim-note>
-            {real &&
-            pass === "keyframe" &&
-            keyframe === "path_traced" &&
-            clip.keyframe_url
-              ? `The keyframe imported for this shot (frame ${clip.keyframe_frame + 1}).`
-              : propagating
-                ? "The run is simulated. The frames are the path-traced video from the shot folder, which is what the model is trained to produce."
-                : clip.model_output_path && pass === "result"
-                  ? "Stand-in for the model: the path-traced video from the shot folder, as a web copy."
-                  : clip.model_output_path && pass === "comp_v2"
-                    ? "Made by this app: the plate over that video through the matte, with a plain green despill."
-                    : clip.model_output_path && pass === "comp_v1"
-                      ? "Made by this app: the plate over the Lumen render through the matte, with a plain green despill."
-                      : videoSrc
-                        ? `From ${clip.videos_source}.`
-                        : real
-                          ? `Real frame from ${clip.stills_source}.${
-                              isStripTile(clip, pass)
-                                ? " Cut from a small comparison strip, so it is soft."
-                                : ""
-                            }`
-                          : "Illustration, not model output."}
-          </span>
-        </p>
+            <p className={styles.caption}>
+              {active.caption}{" "}
+              <span className={styles.disclaimer} data-sim-note>
+                {real &&
+                pass === "keyframe" &&
+                keyframe === "path_traced" &&
+                clip.keyframe_url
+                  ? `The keyframe imported for this shot (frame ${clip.keyframe_frame}).`
+                  : real && pass === "keyframe" && clip.keyframe_url
+                    ? `Stand-in for TraceLift: the path-traced still from the shot folder (frame ${clip.keyframe_frame}), which is what the model is trained to produce.`
+                    : propagating
+                      ? "The run is simulated. The frames are the path-traced video from the shot folder, which is what the model is trained to produce."
+                      : clip.model_output_path && pass === "result"
+                        ? "Stand-in for the model: the path-traced video from the shot folder, as a web copy."
+                        : clip.model_output_path && pass === "comp_v2"
+                          ? "Made by this app: the plate over that video through the matte, with a plain green despill."
+                          : clip.model_output_path && pass === "comp_v1"
+                            ? "Made by this app: the plate over the Lumen render through the matte, with a plain green despill."
+                            : videoSrc
+                              ? `From ${clip.videos_source}.`
+                              : real
+                                ? `Real frame from ${clip.stills_source}.${
+                                    isStripTile(clip, pass)
+                                      ? " Cut from a small comparison strip, so it is soft."
+                                      : ""
+                                  }`
+                                : "Illustration, not model output."}
+              </span>
+            </p>
+            {latestJob && canRelight(latestJob) && hasResult && (
+              <div className={stepStyles.next}>
+                <span>
+                  The result is on V2. Good background, but the actors do not
+                  sit in it?
+                </span>
+                <RelightButton job={latestJob} size="small" />
+                <Link to={`/review/${latestJob.id}`}>
+                  <Button size="small" variant="primary">
+                    Review result
+                  </Button>
+                </Link>
+              </div>
+            )}
+          </>
+        )}
       </div>
     </Panel>
   );

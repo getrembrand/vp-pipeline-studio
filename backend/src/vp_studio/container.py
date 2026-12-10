@@ -1,10 +1,15 @@
 """Composition root: the one place where concrete adapters are chosen and wired."""
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from vp_studio.adapters.events.memory_bus import InMemoryEventBus
+from vp_studio.adapters.model.qwen_lora import QwenLoraKeyframeClient
 from vp_studio.adapters.model.rembrand_http import RembrandHttpModelClient
 from vp_studio.adapters.model.simulated import SimulatedModelClient
+from vp_studio.adapters.model.simulated_keyframe import SimulatedTraceLift
+from vp_studio.adapters.model.tracelift_http import TraceLiftHttpClient
+from vp_studio.adapters.package.frame_pictures import FramePictures
 from vp_studio.adapters.package.proxies import ProxyBuilder
 from vp_studio.adapters.persistence.memory import InMemoryJobRepository
 from vp_studio.adapters.persistence.memory_pairs import InMemoryTrainingPairRepository
@@ -13,9 +18,9 @@ from vp_studio.adapters.quality.simulated import SimulatedQualityScorer
 from vp_studio.adapters.render.simulated import SimulatedRenderGateway
 from vp_studio.adapters.resolve.simulated import SimulatedResolveGateway
 from vp_studio.adapters.simulation import SimulationClock
-from vp_studio.config import ModelBackend, ResolveBackend, Settings
+from vp_studio.config import KeyframeBackend, ModelBackend, ResolveBackend, Settings
 from vp_studio.ports.event_bus import EventBus
-from vp_studio.ports.model_client import RelightModelClient
+from vp_studio.ports.model_client import KeyframeModelClient, RelightModelClient
 from vp_studio.ports.resolve_gateway import ResolveGateway
 from vp_studio.services.attention import AttentionMonitor, AttentionPolicy
 from vp_studio.services.dataset_service import DatasetService
@@ -25,6 +30,7 @@ from vp_studio.services.metrics_service import MetricsService
 from vp_studio.services.notifier import Notifier
 from vp_studio.services.package_service import PackageService
 from vp_studio.services.pipeline_runner import PipelineRunner
+from vp_studio.services.result_previews import ResultPreviews
 from vp_studio.services.stages.model_stages import (
     PropagateStage,
     QcStage,
@@ -46,6 +52,7 @@ class Container:
     settings: Settings
     events: EventBus
     model: RelightModelClient
+    keyframe_model: KeyframeModelClient
     resolve: ResolveGateway
     workers: WorkerPool
     timeline: TimelineService
@@ -66,10 +73,15 @@ def build_container(settings: Settings) -> Container:
         quality_threshold=settings.quality_outlier_threshold,
     )
     notifier = Notifier(events, annotate=attention_policy.apply)
+    proxies = ProxyBuilder(
+        settings.proxy_dir,
+        stand_in_results=settings.model_backend is ModelBackend.SIMULATED,
+    )
 
     resolve = _build_resolve_gateway(settings, clock)
     render = SimulatedRenderGateway(clock)
     model = _build_model_client(settings, clock)
+    keyframe_model = _build_keyframe_model(settings, clock)
 
     def announce_workers() -> None:
         notifier.workers_updated(workers.all())
@@ -81,15 +93,17 @@ def build_container(settings: Settings) -> Container:
         IngestStage(resolve),
         LocateLayersStage(resolve),
         RenderLumenStage(render),
-        KeyframeStage(render, model),
-        PropagateStage(model),
+        KeyframeStage(render, keyframe_model),
+        PropagateStage(model, ResultPreviews(resolve, proxies, notifier)),
         QcStage(),
         RelightForegroundStage(model),
         RecompositeStage(render),
         ScoreStage(ReportedQualityScorer(SimulatedQualityScorer(clock))),
         DeliverStage(resolve),
     )
-    runner = PipelineRunner(stages, job_repository, resolve, workers, notifier)
+    runner = PipelineRunner(
+        stages, job_repository, resolve, workers, notifier, step_by_step=settings.step_by_step
+    )
 
     jobs = JobService(job_repository, resolve, runner, notifier)
 
@@ -97,9 +111,15 @@ def build_container(settings: Settings) -> Container:
         settings=settings,
         events=events,
         model=model,
+        keyframe_model=keyframe_model,
         resolve=resolve,
         workers=workers,
-        timeline=TimelineService(resolve, notifier, KeyframeStore(settings.upload_dir)),
+        timeline=TimelineService(
+            resolve,
+            notifier,
+            KeyframeStore(settings.upload_dir),
+            FramePictures(settings.proxy_dir / "frames"),
+        ),
         jobs=jobs,
         package=PackageService(
             resolve,
@@ -107,7 +127,7 @@ def build_container(settings: Settings) -> Container:
             notifier,
             settings.sample_package_dir,
             settings.import_root,
-            ProxyBuilder(settings.proxy_dir),
+            proxies,
         ),
         metrics=MetricsService(job_repository, resolve, workers, settings),
         dataset=DatasetService(InMemoryTrainingPairRepository(), settings.dataset_target_pairs),
@@ -132,5 +152,35 @@ def _build_resolve_gateway(settings: Settings, clock: SimulationClock) -> Resolv
 
 def _build_model_client(settings: Settings, clock: SimulationClock) -> RelightModelClient:
     if settings.model_backend is ModelBackend.REMBRAND:
-        return RembrandHttpModelClient(settings.rembrand_api_url, settings.rembrand_api_key)
+        return RembrandHttpModelClient(
+            settings.rembrand_api_url,
+            settings.rembrand_api_key,
+            poll_seconds=settings.model_poll_seconds,
+            timeout_seconds=settings.model_timeout_seconds,
+        )
     return SimulatedModelClient(clock)
+
+
+# The single-frame version of the model team's inference script.
+_TRACELIFT_RUNNER = Path(__file__).resolve().parents[3] / "tools" / "tracelift" / "run_keyframe.py"
+
+
+def _build_keyframe_model(settings: Settings, clock: SimulationClock) -> KeyframeModelClient:
+    if settings.keyframe_backend is KeyframeBackend.TRACELIFT:
+        return TraceLiftHttpClient(
+            settings.tracelift_api_url,
+            settings.tracelift_api_key,
+            poll_seconds=settings.model_poll_seconds,
+            timeout_seconds=settings.model_timeout_seconds,
+            transfer_dir=settings.keyframe_dir if settings.tracelift_transfer_files else None,
+        )
+    if settings.keyframe_backend is KeyframeBackend.QWEN_LORA:
+        return QwenLoraKeyframeClient(
+            python=settings.tracelift_python,
+            runner=_TRACELIFT_RUNNER,
+            lora_dir=settings.tracelift_lora_dir,
+            base_model_dir=settings.tracelift_base_model_dir,
+            output_dir=settings.keyframe_dir,
+            timeout_seconds=settings.model_timeout_seconds,
+        )
+    return SimulatedTraceLift(clock)

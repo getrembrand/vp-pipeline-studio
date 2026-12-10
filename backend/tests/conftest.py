@@ -23,6 +23,7 @@ def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
     uploads = tmp_path_factory.mktemp("uploads")
     return Settings(
         simulation_speed=0,
+        step_by_step=False,  # most tests follow a shot straight through to V2
         worker_count=2,
         upload_dir=uploads,
         proxy_dir=uploads / "proxies",

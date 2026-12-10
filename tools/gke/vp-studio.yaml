@@ -1,0 +1,108 @@
+# VP Pipeline Studio on GKE: one pod with one A100 80GB (cluster rembrand-ai-cluster1a,
+# flex-start pool gpu-nodes-a100-80gb-flex), running all four services as on the old POC
+# machine. Its own 300 GB SSD disk `vp-studio-data-c` (zone us-central1-c) is mounted at
+# /home/ahmed: the code, both models' environments, the base models and the shots.
+#
+#   tools/gke/update_code.sh --no-restart              # first time: send the code
+#   kubectl apply -f tools/gke/vp-studio.yaml
+#   tools/gke/update_code.sh                           # after a code change: send it, restart the pod
+#   tools/gke/open.sh                                  # then http://localhost:5273
+#   kubectl scale deploy/vp-studio --replicas=0       # stop: the GPU stops billing
+#   kubectl scale deploy/vp-studio --replicas=1       # start again (a node is found, then the pod starts)
+#
+# A flex-start node runs for at most 7 days; the pod then starts again on a new node, with
+# the same disk. The disk is zonal, so the pod always runs in us-central1-c.
+#
+# The GPU is held for as long as the pod runs: code updates (update_code.sh) swap the code
+# inside the running pod instead of restarting it, the autoscaler may not evict it, and a
+# disruption budget keeps drains away. Changing this file's pod template DOES restart the
+# pod, and for that moment the node is free for anyone else's pod: avoid it while you
+# need the GPU.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: vp-studio-data
+  labels: {app.kubernetes.io/part-of: vp-studio}
+spec:
+  capacity: {storage: 300Gi}
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef: {namespace: default, name: vp-studio-data}
+  csi:
+    driver: pd.csi.storage.gke.io
+    volumeHandle: projects/rembrand-ai/zones/us-central1-c/disks/vp-studio-data-c
+    fsType: ext4
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - {key: topology.kubernetes.io/zone, operator: In, values: [us-central1-c]}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vp-studio-data
+  labels: {app.kubernetes.io/part-of: vp-studio}
+spec:
+  storageClassName: ""
+  volumeName: vp-studio-data
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 300Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vp-studio
+  labels: {app: vp-studio, app.kubernetes.io/part-of: vp-studio}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: vp-studio}}
+  template:
+    metadata:
+      labels: {app: vp-studio, app.kubernetes.io/part-of: vp-studio}
+      annotations:
+        # Keep the GPU node: the autoscaler never moves this pod to consolidate nodes.
+        cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+    spec:
+      nodeSelector:
+        cloud.google.com/gke-nodepool: gpu-nodes-a100-80gb-flex
+        cloud.google.com/gke-flex-start: "true"
+        iam.gke.io/gke-metadata-server-enabled: "true"
+      serviceAccountName: gke-node-k8s-sa    # as the team's own A100 pods (tools/job_sleep_a100.yaml)
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: vp-studio
+          image: us-central1-docker.pkg.dev/rembrand-ai/rembrand-repo/research-cuda12:latest
+          imagePullPolicy: IfNotPresent
+          # The code from the ConfigMap vp-studio-code (tools/gke/update_code.sh) is laid over
+          # the copy on the disk first, so the newest code always runs.
+          command: ["bash", "-c", "tar xzf /vpcode/vpcode.tgz -C /home/ahmed/workspace/vp-pipeline-studio && exec /home/ahmed/workspace/vp-pipeline-studio/tools/gke/start_all.sh"]
+          env: [{name: HOME, value: /home/ahmed}]
+          readinessProbe:
+            exec: {command: ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]}
+            periodSeconds: 15
+          resources:
+            limits: {cpu: "10", memory: 150Gi, nvidia.com/gpu: 1}
+          volumeMounts:
+            - {name: data, mountPath: /home/ahmed}
+            - {name: dshm, mountPath: /dev/shm}
+            - {name: code, mountPath: /vpcode, readOnly: true}
+      volumes:
+        - name: code
+          configMap: {name: vp-studio-code}
+        - name: data
+          persistentVolumeClaim: {claimName: vp-studio-data}
+        - name: dshm
+          emptyDir: {medium: Memory}
+---
+# Node maintenance and drains must not take the pod (and with it the GPU node) away.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vp-studio
+  labels: {app.kubernetes.io/part-of: vp-studio}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app: vp-studio}}

@@ -20,10 +20,13 @@ class SimulatedRenderGateway:
         )
         base = f"{_RENDER_ROOT}/{clip.name}"
         # A shot folder that already holds the renders hands those files on.
+        # A real shot without depth or normals says so, instead of naming files that
+        # do not exist.
+        absent = "not in the shot folder" if clip.real_footage else None
         return RenderSet(
             lumen=clip.lumen_path or f"{base}/lumen.mov",
-            depth=clip.depth_path or f"{base}/depth.exr",
-            normals=clip.normals_path or f"{base}/normals.exr",
+            depth=clip.depth_path or absent or f"{base}/depth.exr",
+            normals=clip.normals_path or absent or f"{base}/normals.exr",
             frame_count=clip.frame_count,
         )
 

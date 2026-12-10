@@ -27,7 +27,8 @@ export function stillFor(
       // A keyframe the user imported is the one the pipeline uses, so it is the one shown.
       if (keyframe === "path_traced" && clip.keyframe_url)
         return clip.keyframe_url;
-      return stills[`keyframe_${keyframe}`];
+      // For TraceLift, the shot's own path-traced still stands in for the model's output.
+      return stills[`keyframe_${keyframe}`] ?? clip.keyframe_url ?? undefined;
     case "result":
       return stills[`result_${keyframe}`];
     default:

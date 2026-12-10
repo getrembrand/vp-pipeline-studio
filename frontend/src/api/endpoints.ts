@@ -41,6 +41,11 @@ export const api = {
       file,
     );
   },
+  /** Choose the frame the keyframe is generated from. `frameIndex` counts from 0. */
+  chooseKeyframeFrame: (clipId: string, frameIndex: number) =>
+    http.patch<Clip>(`/timeline/clips/${clipId}/keyframe-frame`, {
+      frame_index: frameIndex,
+    }),
   removeKeyframe: (clipId: string) =>
     http.delete<ClipPreflight>(`/timeline/clips/${clipId}/keyframe`),
 
@@ -53,6 +58,16 @@ export const api = {
 
   getJobs: () => http.get<Job[]>("/jobs"),
   submitJobs: (body: SubmitJobsRequest) => http.post<Job[]>("/jobs", body),
+  /** The keyframe is good: carry its look over the shot. */
+  propagateJob: (jobId: string) => http.post<Job>(`/jobs/${jobId}/propagate`),
+  /** The keyframe is not good: use this path-traced still instead. */
+  replaceJobKeyframe: (jobId: string, file: File, frameIndex?: number) => {
+    const query = new URLSearchParams({ filename: file.name });
+    if (frameIndex !== undefined) query.set("frame_index", String(frameIndex));
+    return http.putFile<Job>(`/jobs/${jobId}/keyframe?${query}`, file);
+  },
+  relightForeground: (jobId: string) =>
+    http.post<Job>(`/jobs/${jobId}/relight-foreground`),
   cancelJob: (jobId: string) => http.post<Job>(`/jobs/${jobId}/cancel`),
   retryJob: (jobId: string) => http.post<Job>(`/jobs/${jobId}/retry`),
   restoreJob: (jobId: string) => http.post<Job>(`/jobs/${jobId}/restore`, {}),

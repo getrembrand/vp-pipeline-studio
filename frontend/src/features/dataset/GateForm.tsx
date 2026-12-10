@@ -17,13 +17,18 @@ export function GateForm({ pair }: { pair: TrainingPair }) {
   const accept = () =>
     review.mutate(
       { pairId: pair.id, decision: "approve", note: trimmed || undefined },
-      { onSuccess: () => toast.success(`${pair.shot_name} accepted into the training set.`) },
+      {
+        onSuccess: () =>
+          toast.success(`${pair.shot_name} accepted into the training set.`),
+      },
     );
 
   const reject = () =>
     review.mutate(
       { pairId: pair.id, decision: "reject", note: trimmed },
-      { onSuccess: () => toast.info(`${pair.shot_name} sent back for tuning.`) },
+      {
+        onSuccess: () => toast.info(`${pair.shot_name} sent back for tuning.`),
+      },
     );
 
   return (

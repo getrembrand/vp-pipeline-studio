@@ -1,4 +1,10 @@
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 export const PLAYBACK_RATES = [0.25, 0.5, 1] as const;
 
@@ -39,7 +45,8 @@ export function usePlayback(
   videosRef.current = videos;
 
   const elements = useCallback(
-    () => videosRef.current.flatMap((ref) => (ref.current ? [ref.current] : [])),
+    () =>
+      videosRef.current.flatMap((ref) => (ref.current ? [ref.current] : [])),
     [],
   );
 

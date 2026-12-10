@@ -1,6 +1,9 @@
-"""Use cases around jobs: submit, cancel, retry, review, reset."""
+"""Use cases around jobs: submit, the steps a person decides, cancel, retry, review, reset."""
 
 import asyncio
+from collections.abc import Coroutine
+from pathlib import Path
+from typing import Any
 
 from vp_studio.domain.enums import (
     ACTIVE_JOB_STATUSES,
@@ -9,8 +12,10 @@ from vp_studio.domain.enums import (
     FaultInjection,
     JobStatus,
     ReviewDecision,
+    StageKey,
+    StageStatus,
 )
-from vp_studio.domain.errors import InvalidStateError
+from vp_studio.domain.errors import InvalidStateError, NotFoundError
 from vp_studio.domain.models import Clip, Job, JobOptions, Review, StageRun
 from vp_studio.domain.pipeline import PIPELINE
 from vp_studio.ports.repositories import JobRepository
@@ -66,8 +71,69 @@ class JobService:
         self._notifier.timeline_updated(await self._resolve.get_timeline())
         return jobs
 
+    # ------------------------------------------------- the steps a person decides
+
+    def waiting_for_keyframe(self, job_id: str) -> Job:
+        """The job, if it is waiting for a decision on its keyframe. Raises otherwise."""
+        job = self._jobs.get(job_id)
+        if job.status is not JobStatus.KEYFRAME_REVIEW or not self._runner.has_context(job_id):
+            raise InvalidStateError(
+                f"Job is '{job.status.value}', not waiting for a decision on its keyframe."
+            )
+        return job
+
+    async def propagate(self, job_id: str) -> Job:
+        """The keyframe is good: carry its look over the shot and take the result to V2."""
+        job = self.waiting_for_keyframe(job_id)
+        job.status = JobStatus.QUEUED  # until a worker is free
+        self._notifier.job_updated(job)
+        self._start_task(job, self._runner.resume(job.id))
+        return job
+
+    async def use_own_keyframe(self, job_id: str) -> Job:
+        """The keyframe is not good: use the still the user just gave the shot instead.
+        The job keeps waiting, now showing that still."""
+        job = self.waiting_for_keyframe(job_id)
+        clip = await self._resolve.get_clip(job.clip_id)
+        if not clip.keyframe_path:
+            raise InvalidStateError(f"{clip.name} has no path-traced still to use.")
+        return await self._runner.use_own_keyframe(job_id, clip)
+
+    async def relight_foreground(self, job_id: str) -> Job:
+        """The background is good but the actors do not sit in it: relight the foreground
+        and put the new composite on V2 in place of this one."""
+        job = self._jobs.get(job_id)
+        if job.status is not JobStatus.AWAITING_REVIEW:
+            raise InvalidStateError(
+                f"Job is '{job.status.value}'. The foreground can be relit while a result "
+                "is waiting for review."
+            )
+        if not self._runner.has_context(job_id):
+            raise InvalidStateError(
+                "This version was reviewed before and then restored, so its working files "
+                "are no longer kept. Send the shot again to relight its foreground."
+            )
+        if job.stage(StageKey.RELIGHT_FOREGROUND).status is StageStatus.PASSED:
+            raise InvalidStateError("The foreground of this result is already relit.")
+        timeline = await self._resolve.get_timeline()
+        if not any(result.job_id == job.id for result in timeline.results):
+            raise InvalidStateError("This version is not the one on V2.")
+        self._start_task(job, self._runner.relight(job.id))
+        return job
+
+    def keyframe_file(self, job_id: str) -> Path:
+        job = self._jobs.get(job_id)
+        path = Path(job.keyframe.path) if job.keyframe else None
+        if path is None or not path.is_file():
+            raise NotFoundError(f"{job.clip_name} has no keyframe file yet.")
+        return path
+
     async def cancel(self, job_id: str) -> Job:
         job = self._jobs.get(job_id)
+        if job.status is JobStatus.KEYFRAME_REVIEW:
+            await self._runner.abandon(job_id)
+            self._notifier.timeline_updated(await self._resolve.get_timeline())
+            return job
         task = self._tasks.get(job_id)
         if job.status not in ACTIVE_JOB_STATUSES or task is None:
             raise InvalidStateError(f"Job is '{job.status.value}' and can no longer be cancelled.")
@@ -104,6 +170,7 @@ class JobService:
             await self._resolve.remove_result(job.clip_id)
             await self._resolve.set_clip_status(job.clip_id, ClipStatus.REJECTED, note)
 
+        self._runner.forget(job.id)  # reviewed: nothing more is run for this version
         self._notifier.job_updated(job)
         self._notifier.timeline_updated(await self._resolve.get_timeline())
         return job
@@ -143,6 +210,7 @@ class JobService:
         """Stop every job and forget them all. The timeline is left as it is."""
         await self.shutdown()
         self._jobs.clear()
+        self._runner.forget()
 
     async def reset(self) -> None:
         """Stop everything and restore the demo to its initial state."""
@@ -192,7 +260,15 @@ class JobService:
         await self._resolve.set_clip_status(clip.id, ClipStatus.QUEUED)
         self._notifier.job_updated(job)
 
-        task = asyncio.create_task(self._runner.run(job.id), name=f"job-{job.id}")
-        self._tasks[job.id] = task
-        task.add_done_callback(lambda _task: self._tasks.pop(job.id, None))
+        self._start_task(job, self._runner.run(job.id))
         return job
+
+    def _start_task(self, job: Job, work: Coroutine[Any, Any, None]) -> None:
+        task = asyncio.create_task(work, name=f"job-{job.id}")
+        self._tasks[job.id] = task
+
+        def done(finished: asyncio.Task[None]) -> None:
+            if self._tasks.get(job.id) is finished:
+                del self._tasks[job.id]
+
+        task.add_done_callback(done)

@@ -12,6 +12,35 @@ body,
   height: 100%;
 }
 
+/*
+ * Large screens: the whole interface is enlarged in steps, so text and controls keep a
+ * readable size on 1440p and 4K monitors instead of leaving most of the screen empty.
+ * Sizes inside the app must not use vw or vh: those ignore this scaling.
+ */
+@media (min-width: 2300px) and (min-height: 1200px) {
+  html {
+    zoom: 1.2;
+  }
+}
+
+@media (min-width: 2800px) and (min-height: 1500px) {
+  html {
+    zoom: 1.45;
+  }
+}
+
+@media (min-width: 3400px) and (min-height: 1800px) {
+  html {
+    zoom: 1.75;
+  }
+}
+
+@media (min-width: 4400px) and (min-height: 2300px) {
+  html {
+    zoom: 2.3;
+  }
+}
+
 body {
   margin: 0;
   background: var(--bg);

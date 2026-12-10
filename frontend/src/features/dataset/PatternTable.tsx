@@ -26,10 +26,14 @@ export function PatternTable({ patterns }: { patterns: LightPattern[] }) {
             <td>{CLOUD_COVER[pattern.cloud_cover]}</td>
             <td className="mono">{pattern.accepted_pairs}</td>
             <td className="mono">
-              {pattern.mean_ratio_stops == null ? "–" : formatStops(pattern.mean_ratio_stops)}
+              {pattern.mean_ratio_stops == null
+                ? "–"
+                : formatStops(pattern.mean_ratio_stops)}
             </td>
             <td className="mono">
-              {pattern.spread_stops == null ? "–" : formatStops(pattern.spread_stops)}
+              {pattern.spread_stops == null
+                ? "–"
+                : formatStops(pattern.spread_stops)}
             </td>
             <td>
               <StatusBadge status={pattern.reliable ? RELIABLE : NOT_YET} />

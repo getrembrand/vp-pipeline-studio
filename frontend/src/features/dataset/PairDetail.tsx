@@ -14,9 +14,14 @@ interface PairDetailProps {
 }
 
 function Decision({ pair, pattern }: PairDetailProps) {
-  if (pair.status === "awaiting_gate") return <GateForm key={pair.id} pair={pair} />;
+  if (pair.status === "awaiting_gate")
+    return <GateForm key={pair.id} pair={pair} />;
   if (pair.status === "accepted") {
-    return <p className={styles.hint}>Accepted by {pair.review?.reviewer}. The pair is locked.</p>;
+    return (
+      <p className={styles.hint}>
+        Accepted by {pair.review?.reviewer}. The pair is locked.
+      </p>
+    );
   }
   return (
     <>
@@ -44,9 +49,15 @@ function brightnessRows(brightness: PairBrightness | null): [string, string][] {
   if (!brightness) return [];
   const rows: [string, string][] = [];
   if (brightness.before_tuning_pct != null) {
-    rows.push(["Pathtrace before tuning", percentBrighter(brightness.before_tuning_pct)]);
+    rows.push([
+      "Pathtrace before tuning",
+      percentBrighter(brightness.before_tuning_pct),
+    ]);
   }
-  rows.push(["Pathtrace picture", percentBrighter(brightness.pathtrace_vs_lumen_pct)]);
+  rows.push([
+    "Pathtrace picture",
+    percentBrighter(brightness.pathtrace_vs_lumen_pct),
+  ]);
   rows.push(["Brightness figure", brightness.source]);
   return rows;
 }
@@ -94,7 +105,9 @@ export function PairDetail({ pair, pattern }: PairDetailProps) {
               className={styles.render}
             />
             <figcaption>
-              {pair.stills.pathtrace_before ? "Target: Pathtrace after tuning" : "Target: Pathtrace"}
+              {pair.stills.pathtrace_before
+                ? "Target: Pathtrace after tuning"
+                : "Target: Pathtrace"}
             </figcaption>
           </figure>
         </div>
@@ -107,9 +120,17 @@ export function PairDetail({ pair, pattern }: PairDetailProps) {
         <Details
           items={[
             ["Source", FOOTAGE_SOURCE[pair.source]],
-            ["Length", pair.frame_count === 1 ? "1 frame (a still)" : `${pair.frame_count} frames`],
+            [
+              "Length",
+              pair.frame_count === 1
+                ? "1 frame (a still)"
+                : `${pair.frame_count} frames`,
+            ],
             ["Sun inclination", `${light.sun_inclination_deg}°`],
-            ["Sky", `${CLOUD_COVER[light.cloud_cover]}, ${ATMOSPHERE[light.atmosphere]} air`],
+            [
+              "Sky",
+              `${CLOUD_COVER[light.cloud_cover]}, ${ATMOSPHERE[light.atmosphere]} air`,
+            ],
             ["Ratio in Lumen", formatStops(light.lumen_ratio_stops)],
             ["Ratio in Pathtrace", formatStops(light.ratio_stops)],
             ...brightnessRows(pair.brightness),
@@ -117,7 +138,9 @@ export function PairDetail({ pair, pattern }: PairDetailProps) {
         />
 
         <section>
-          <h3>{pair.status === "awaiting_gate" ? "Gate review" : "Light tuning"}</h3>
+          <h3>
+            {pair.status === "awaiting_gate" ? "Gate review" : "Light tuning"}
+          </h3>
           <Decision pair={pair} pattern={pattern} />
         </section>
       </div>

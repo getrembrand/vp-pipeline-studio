@@ -28,6 +28,10 @@ export const CLIP_STATUS: Record<ClipStatus, StatusStyle> = {
 export const JOB_STATUS: Record<JobStatus, StatusStyle> = {
   queued: { label: "Queued", color: "var(--state-queued)" },
   running: { label: "Running", color: "var(--state-processing)" },
+  keyframe_review: {
+    label: "Check the keyframe",
+    color: "var(--state-review)",
+  },
   awaiting_review: { label: "Awaiting review", color: "var(--state-review)" },
   approved: { label: "Approved", color: "var(--state-approved)" },
   rejected: { label: "Rejected", color: "var(--state-rejected)" },
@@ -95,6 +99,9 @@ const RETRYABLE_JOB_STATUSES: ReadonlySet<JobStatus> = new Set([
 
 export const isActive = (job: Job): boolean =>
   ACTIVE_JOB_STATUSES.has(job.status);
+/** A job that waits on its keyframe has no worker, but can still be called off. */
+export const isCancellable = (job: Job): boolean =>
+  isActive(job) || job.status === "keyframe_review";
 export const isRetryable = (job: Job): boolean =>
   RETRYABLE_JOB_STATUSES.has(job.status);
 

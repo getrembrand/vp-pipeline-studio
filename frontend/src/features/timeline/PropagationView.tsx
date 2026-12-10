@@ -13,10 +13,10 @@ interface PropagationViewProps {
   outputSrc: string;
   /** What is shown until the first frame arrives. */
   inputStill: string | undefined;
+  /** The model's two inputs are this keyframe and the original background video. */
   keyframeSrc: string | undefined;
-  /** The other pictures the model is given: depth and normals. */
-  depthSrc: string | undefined;
-  normalsSrc: string | undefined;
+  /** The frame the job's keyframe shows, counted from 0. */
+  keyframeFrame: number;
 }
 
 const pad = (value: number, width: number) =>
@@ -33,8 +33,7 @@ export function PropagationView({
   outputSrc,
   inputStill,
   keyframeSrc,
-  depthSrc,
-  normalsSrc,
+  keyframeFrame,
 }: PropagationViewProps) {
   const video = useRef<HTMLVideoElement>(null);
   const total = clip.frame_count;
@@ -52,7 +51,7 @@ export function PropagationView({
   const rate = elapsed > 0.5 && done > 0 ? done / elapsed : undefined;
   const secondsLeft = rate ? Math.ceil((total - done) / rate) : undefined;
   const width = String(total).length;
-  const keyframeAt = ((clip.keyframe_frame + 0.5) / total) * 100;
+  const keyframeAt = ((keyframeFrame + 0.5) / total) * 100;
 
   return (
     <div className={styles.view}>
@@ -74,16 +73,14 @@ export function PropagationView({
         <i className={styles.pulse} aria-hidden />
         {done > 0
           ? "Model output · frames arriving"
-          : "Lumen input · waiting for the first frame"}
+          : "Original background · waiting for the first frame"}
       </span>
 
       <div className={styles.inputs}>
         <p className={styles.inputsTitle}>Model inputs</p>
         {[
-          ["Lumen video", inputStill],
-          ["Depth", depthSrc],
-          ["Normals", normalsSrc],
-          [`Keyframe · frame ${clip.keyframe_frame + 1}`, keyframeSrc],
+          [`Keyframe · frame ${keyframeFrame}`, keyframeSrc],
+          ["Original background video", inputStill],
         ].map(
           ([label, src]) =>
             src && (
@@ -117,7 +114,7 @@ export function PropagationView({
           <span
             className={styles.marker}
             style={{ left: `${keyframeAt}%` }}
-            title={`Keyframe: frame ${clip.keyframe_frame + 1}`}
+            title={`Keyframe: frame ${keyframeFrame}`}
           />
         </div>
         <div className={styles.row}>

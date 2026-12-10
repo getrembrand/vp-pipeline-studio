@@ -91,3 +91,48 @@ async def test_missing_layer_files_stop_the_job_with_their_names() -> None:
     (clip,) = (await gateway.get_timeline()).clips
     with pytest.raises(StageFailure, match="B_B001_0014_matte.mov"):
         await gateway.locate_layers(clip)
+
+
+# ------------------------------------------------- Whisper's stage naming (COMP on V1)
+
+STAGE_COMP = "/nas/e2e/CAM A/COMP/BEKASI_AI_CAM1-COMP-A001_0004.mov"
+
+
+def make_stage_gateway(plate: str | None) -> tuple[ResolveScriptingGateway, list[tuple]]:
+    """A timeline whose V1 clip is a stage comp, 2 frames into its file."""
+    resolve = FakeResolve()
+    item = resolve.add_shot(
+        "BEKASI_AI_CAM1-COMP-A001_0004.mov",
+        90000,
+        125,
+        **{**SHOT_PROPERTIES, "File Path": STAGE_COMP, "Start TC": "13:18:01:19"},
+    )
+    item.GetSourceStartFrame = lambda: 2  # type: ignore[attr-defined]
+    asked: list[tuple] = []
+
+    def find_plate(folder: str, first_frame: int, frame_count: int, fps: int) -> str | None:
+        asked.append((folder, first_frame, frame_count, fps))
+        return plate
+
+    return ResolveScriptingGateway(resolve, find_plate), asked
+
+
+async def test_a_stage_comp_on_v1_is_resolved_to_its_layers() -> None:
+    raw = "/nas/e2e/CAM A/RAW/A001_12011318_C063.mov"
+    gateway, asked = make_stage_gateway(raw)
+    (clip,) = (await gateway.get_timeline()).clips
+
+    assert clip.source_path == raw  # the plate is the camera original, not the comp
+    assert clip.matte == "/nas/e2e/CAM A/MATTE/BEKASI_AI_CAM1-MATTE-A001_0004.mov"
+    assert clip.lumen_path == "/nas/e2e/CAM A/BG/BEKASI_AI_CAM1-BG-A001_0004.mov"
+    assert clip.source_timecode == "13:18:01:21"  # file start plus the 2 frame offset
+    # The camera original is looked for in the RAW folder, by the cut's timecode.
+    assert asked == [("/nas/e2e/CAM A/RAW", (13 * 3600 + 18 * 60 + 1) * 25 + 21, 125, 25)]
+
+
+async def test_a_stage_comp_without_a_camera_original_fails_clearly() -> None:
+    gateway, _ = make_stage_gateway(None)
+    (clip,) = (await gateway.get_timeline()).clips
+    assert clip.source_path == ""
+    with pytest.raises(StageFailure, match="No camera original"):
+        await gateway.locate_layers(clip)

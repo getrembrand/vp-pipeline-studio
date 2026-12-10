@@ -2,7 +2,7 @@ import { Ban, ListChecks, RefreshCw } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { isPresenting } from "@/app/presentation";
-import { useCancelJob, useRetryJob } from "@/api/queries";
+import { useCancelJob, useRetryJob, useTimeline } from "@/api/queries";
 import type {
   Job,
   JobOptions,
@@ -12,7 +12,16 @@ import type {
 } from "@/api/types";
 import { Button, Details, Panel, StatusBadge } from "@/components/ui";
 import { formatClock } from "@/lib/format";
-import { ATTENTION, isActive, isRetryable, JOB_STATUS } from "@/lib/status";
+import { KeyframeStep } from "@/features/steps/KeyframeStep";
+import { RelightButton } from "@/features/steps/RelightButton";
+import { StepStrip } from "@/features/steps/StepStrip";
+import {
+  ATTENTION,
+  isActive,
+  isCancellable,
+  isRetryable,
+  JOB_STATUS,
+} from "@/lib/status";
 
 import styles from "./jobs.module.css";
 import { QcTable } from "./QcTable";
@@ -20,7 +29,7 @@ import { StageList } from "./StageList";
 
 const KEYFRAME_LABEL = {
   path_traced: "Path-traced",
-  image_lora: "Image model",
+  image_lora: "TraceLift",
 } as const;
 
 function lightingLabel(options: JobOptions): string {
@@ -53,6 +62,9 @@ export function JobDetail({ job, definitions, workers, now }: JobDetailProps) {
   const cancel = useCancelJob();
   const retry = useRetryJob();
   const worker = workers.find((candidate) => candidate.id === job.worker_id);
+  const clip = useTimeline().data?.clips.find(
+    (candidate) => candidate.id === job.clip_id,
+  );
 
   return (
     <Panel
@@ -70,7 +82,7 @@ export function JobDetail({ job, definitions, workers, now }: JobDetailProps) {
       }
       actions={
         <div className={styles.rowActions}>
-          {isActive(job) && (
+          {isCancellable(job) && (
             <Button
               size="small"
               variant="danger"
@@ -93,6 +105,7 @@ export function JobDetail({ job, definitions, workers, now }: JobDetailProps) {
               <RefreshCw size={12} /> Retry
             </Button>
           )}
+          <RelightButton job={job} size="small" />
           {job.status === "awaiting_review" && (
             <Link to={`/review/${job.id}`}>
               <Button size="small" variant="primary">
@@ -105,6 +118,11 @@ export function JobDetail({ job, definitions, workers, now }: JobDetailProps) {
     >
       <div className={styles.detail}>
         {job.error && <p className={styles.error}>{job.error}</p>}
+
+        <StepStrip job={job} />
+        {job.status === "keyframe_review" && clip && (
+          <KeyframeStep job={job} clip={clip} flow />
+        )}
 
         <Details
           items={[

@@ -29,11 +29,17 @@ export function PairTable({ pairs, selectedId, onSelect }: PairTableProps) {
         {pairs.map((pair) => (
           <tr
             key={pair.id}
-            className={clsx(styles.clickable, pair.id === selectedId && styles.selected)}
+            className={clsx(
+              styles.clickable,
+              pair.id === selectedId && styles.selected,
+            )}
             onClick={() => onSelect(pair.id)}
           >
             <td>
-              <button className={styles.rowButton} onClick={() => onSelect(pair.id)}>
+              <button
+                className={styles.rowButton}
+                onClick={() => onSelect(pair.id)}
+              >
                 <span className="mono">{pair.shot_name}</span>
               </button>
               <span className={styles.subtle}>{pair.set_name}</span>

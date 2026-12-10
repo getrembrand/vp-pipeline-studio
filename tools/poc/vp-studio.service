@@ -1,0 +1,25 @@
+# Starts the POC's four services when the machine boots, with both models loading at once
+# (so the first keyframe and the first propagation do not wait for a model to be read from
+# disk). Installed by: tools/poc/machine.sh autostart on   (removed by: ... autostart off)
+# USER and ROOT are filled in at install time.
+[Unit]
+Description=VP Pipeline Studio POC (models, API, web server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=USER
+WorkingDirectory=ROOT
+Environment=HOME=/home/USER
+Environment=PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+# The GPU driver can come up a little after the network.
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 60); do nvidia-smi >/dev/null 2>&1 && exit 0; sleep 2; done; exit 0'
+ExecStart=ROOT/tools/poc/services.sh start
+ExecStop=ROOT/tools/poc/services.sh stop
+KillMode=process
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

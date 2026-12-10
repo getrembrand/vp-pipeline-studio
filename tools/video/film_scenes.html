@@ -1,0 +1,333 @@
+<!doctype html>
+<!--
+  The drawn scenes of the POC film: title, the steps, the five results side by side, the
+  processing times, the close. Nothing here plays by itself. `render_scenes.mjs` asks for
+  one frame at a time with `renderAt(frame)`, so every frame of every clip is in the film
+  and nothing depends on how fast the browser is.
+
+  Open with ?data=<url of film_data.json>&part=intro|outro. 1920 x 1080, 25 frames a second.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ink: #0d0616;
+        --deep: #1a0b2e;
+        --violet: #4b2f95;
+        --magenta: #b51686;
+        --pink: #f59ad0;
+        --soft: #d9cfe8;
+        --muted: #b9abd0;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); }
+      body { font-family: Montserrat, "DejaVu Sans", system-ui, sans-serif; color: #fff; }
+      .scene { position: absolute; inset: 0; opacity: 0; overflow: hidden; }
+      .wash { background: radial-gradient(1200px 800px at 85% 10%, rgba(181, 22, 134, 0.28), transparent 60%),
+          linear-gradient(135deg, #12071f 0%, #1a0b2e 45%, #3a2278 100%); }
+      .eyebrow { color: var(--pink); font-size: 21px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
+      .rule { width: 132px; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #d21e9c, var(--pink)); }
+      .foot { position: absolute; left: 150px; bottom: 76px; color: var(--muted); font-size: 21px; }
+      .mark { position: absolute; right: 150px; bottom: 76px; color: var(--pink); font-size: 16px; font-weight: 700; letter-spacing: 0.18em; }
+
+      /* ---- title and close */
+      .hero { padding: 0 150px; display: flex; flex-direction: column; justify-content: center; height: 100%; }
+      .hero h1 { margin: 26px 0 0; font-size: 86px; line-height: 1.08; font-weight: 800; letter-spacing: -0.015em; max-width: 1500px; }
+      .hero h1 em { font-style: normal; background: linear-gradient(100deg, var(--pink), #ff5fc4); -webkit-background-clip: text; color: transparent; }
+      .hero .rule { margin-top: 40px; }
+      .hero p { margin: 34px 0 0; font-size: 31px; line-height: 1.42; color: var(--soft); max-width: 1320px; }
+
+      /* ---- the steps */
+      .steps { padding: 150px 150px 0; }
+      .steps h2 { margin: 18px 0 0; font-size: 60px; font-weight: 800; letter-spacing: -0.01em; }
+      .flow { margin-top: 84px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px; }
+      .step { position: relative; padding: 32px 28px 30px; border-radius: 22px; min-height: 430px;
+        background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); }
+      .step .n { width: 62px; height: 62px; border-radius: 18px; display: grid; place-items: center; font-size: 28px; font-weight: 800;
+        background: linear-gradient(140deg, #d21e9c, #8a1070); box-shadow: 0 10px 28px rgba(181, 22, 134, 0.45); }
+      .step b { display: block; margin-top: 30px; font-size: 31px; line-height: 1.18; font-weight: 700; }
+      .step span { display: block; margin-top: 16px; font-size: 22px; line-height: 1.42; color: var(--soft); }
+      .step i { position: absolute; left: 28px; bottom: 28px; font-style: normal; font-size: 15px; font-weight: 700; letter-spacing: 0.12em; color: var(--pink); text-transform: uppercase; }
+
+      /* ---- one result */
+      .shot video, .shot canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; object-fit: cover; background: #000; }
+      .shot .after { clip-path: inset(0 0 0 var(--cut, 50%)); }
+      .shot .line { position: absolute; top: 0; bottom: 0; left: var(--cut, 50%); width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 24px rgba(245, 154, 208, 0.9); }
+      .shot .knob { position: absolute; top: 50%; left: var(--cut, 50%); width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
+        background: #fff; display: grid; place-items: center; color: var(--magenta); font-size: 24px; font-weight: 800; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5); }
+      .tag { position: absolute; top: 46px; padding: 12px 22px; border-radius: 30px; font-size: 21px; font-weight: 700; letter-spacing: 0.02em;
+        background: rgba(13, 6, 22, 0.72); border: 1px solid rgba(255, 255, 255, 0.22); backdrop-filter: blur(6px); }
+      .tag.before { left: 46px; }
+      .tag.aft { right: 46px; background: linear-gradient(100deg, rgba(181, 22, 134, 0.92), rgba(138, 16, 112, 0.92)); border-color: rgba(255, 255, 255, 0.3); }
+      .lower { position: absolute; left: 0; right: 0; bottom: 0; height: 190px; padding: 0 60px 38px; display: flex; align-items: flex-end; gap: 44px;
+        background: linear-gradient(180deg, rgba(13, 6, 22, 0) 0%, rgba(13, 6, 22, 0.86) 62%); }
+      .lower .name { font-size: 40px; font-weight: 800; letter-spacing: -0.005em; }
+      .lower .name small { display: block; margin-bottom: 6px; font-size: 17px; font-weight: 700; letter-spacing: 0.14em; color: var(--pink); text-transform: uppercase; }
+      .stats { margin-left: auto; display: flex; gap: 14px; }
+      .stat { min-width: 208px; padding: 14px 22px 15px; border-radius: 16px; background: rgba(26, 11, 46, 0.82); border: 1px solid rgba(255, 255, 255, 0.18); }
+      .stat small { display: block; font-size: 14px; font-weight: 700; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; }
+      .stat b { display: block; margin-top: 5px; font-size: 33px; font-weight: 800; }
+      .stat b u { text-decoration: none; font-size: 19px; font-weight: 600; color: var(--soft); margin-left: 5px; }
+      .count { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); font-size: 16px; font-weight: 700; letter-spacing: 0.16em; color: #fff;
+        padding: 9px 18px; border-radius: 22px; background: rgba(13, 6, 22, 0.6); }
+
+      /* ---- the times */
+      .times { padding: 132px 150px 0; }
+      .times h2 { margin: 16px 0 0; font-size: 58px; font-weight: 800; letter-spacing: -0.01em; }
+      .grid { margin-top: 56px; display: grid; grid-template-columns: 1.16fr 0.84fr; gap: 48px; }
+      table { width: 100%; border-collapse: collapse; }
+      th { text-align: left; padding: 0 0 14px; font-size: 15px; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+      th.r, td.r { text-align: right; padding-left: 26px; white-space: nowrap; }
+      td { padding: 21px 0; font-size: 27px; border-top: 1px solid rgba(255, 255, 255, 0.13); font-weight: 500; }
+      td.shot-name { font-weight: 700; }
+      td.bar { width: 250px; padding-left: 28px; }
+      .track { height: 14px; border-radius: 7px; background: rgba(255, 255, 255, 0.1); overflow: hidden; display: flex; }
+      .track s { display: block; height: 100%; }
+      .track .k { background: var(--pink); }
+      .track .p { background: linear-gradient(90deg, #d21e9c, #8a1070); }
+      .legend { margin-top: 24px; display: flex; gap: 26px; font-size: 16px; color: var(--soft); }
+      .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 9px; vertical-align: -2px; }
+      .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-content: start; }
+      .tile { padding: 26px 28px 28px; border-radius: 22px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); }
+      .tile.big { grid-column: 1 / -1; background: linear-gradient(120deg, rgba(210, 30, 156, 0.34), rgba(75, 47, 149, 0.34)); border-color: rgba(245, 154, 208, 0.45); }
+      .tile small { display: block; font-size: 15px; font-weight: 700; letter-spacing: 0.12em; color: var(--pink); text-transform: uppercase; }
+      .tile b { display: block; margin-top: 10px; font-size: 62px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+      .tile.big b { font-size: 86px; }
+      .tile b u { text-decoration: none; font-size: 26px; font-weight: 600; color: var(--soft); margin-left: 8px; letter-spacing: 0; }
+      .tile span { display: block; margin-top: 12px; font-size: 18.5px; line-height: 1.38; color: var(--soft); }
+      .small-note { margin-top: 22px; font-size: 17.5px; color: var(--muted); line-height: 1.5; }
+
+      /* ---- the close */
+      .points { margin-top: 46px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; max-width: 1620px; }
+      .points div { padding: 28px 30px; border-radius: 22px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); }
+      .points b { display: block; font-size: 17px; letter-spacing: 0.12em; color: var(--pink); text-transform: uppercase; }
+      .points span { display: block; margin-top: 12px; font-size: 25px; line-height: 1.36; }
+    </style>
+  </head>
+  <body>
+    <script>
+      const FPS = 25;
+      const params = new URLSearchParams(location.search);
+      const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.pow(1 - x, 3));
+      const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+      const seconds = (value) => (value >= 100 ? Math.round(value) : value.toFixed(1));
+      const el = (html) => {
+        const box = document.createElement("div");
+        box.innerHTML = html.trim();
+        return box.firstElementChild;
+      };
+      // Rise into place: how far along its entrance an element is, 0 to 1.
+      const rise = (node, amount) => {
+        const a = ease(amount);
+        node.style.opacity = a;
+        node.style.transform = `translateY(${(1 - a) * 26}px)`;
+      };
+      const seek = (video, time) =>
+        new Promise((done) => {
+          const target = Math.min(Math.max(time, 0), Math.max(video.duration - 0.02, 0));
+          if (Math.abs(video.currentTime - target) < 0.001) return done();
+          video.addEventListener("seeked", () => done(), { once: true });
+          video.currentTime = target;
+        });
+
+      const scenes = []; // { node, frames, draw(frame, node) }
+      function scene(frames, html, draw) {
+        const node = el(`<section class="scene">${html}</section>`);
+        document.body.appendChild(node);
+        scenes.push({ node, frames, draw });
+        return node;
+      }
+
+      function build(data, part) {
+        const shots = data.shots;
+        const footer = `<div class="foot">Rembrand AI · ${data.date}</div><div class="mark">VP PIPELINE STUDIO</div>`;
+
+        if (part === "intro") {
+          // ---------------------------------------------------------------- title
+          scene(
+            150,
+            `<div class="wash" style="position:absolute;inset:0"></div>
+             <div class="hero">
+               <div class="eyebrow a">Virtual production · proof of concept</div>
+               <h1 class="a">A real-time background, with a <em>path-traced look</em>, made by AI</h1>
+               <div class="rule a"></div>
+               <p class="a">${data.count_word} shots from the Rumah Bekasi stage test, through two AI models, from the shot folder to the reviewed composite. Every processing time shown was measured.</p>
+             </div>${footer}`,
+            (f, node) => node.querySelectorAll(".a").forEach((item, i) => rise(item, (f - 6 - i * 7) / 20)),
+          );
+          // ---------------------------------------------------------------- the steps
+          const steps = [
+            ["Open the shot folder", "Plate, matte and the Lumen background of each shot are found and checked.", "The inputs"],
+            ["Choose the keyframe", "Pick the frame on the timeline that the look is made from.", "One frame"],
+            ["AI keyframe", "The keyframe model gives that Lumen frame a path-traced look.", "Model 1 · TraceLift"],
+            ["Propagation", "The video model carries the keyframe's look over every frame of the shot.", "Model 2 · LTX Ripple"],
+            ["Check and review", "Delivery checks on the new video, then the actors over the new background.", "The result"],
+          ];
+          scene(
+            250,
+            `<div class="wash" style="position:absolute;inset:0"></div>
+             <div class="steps">
+               <div class="eyebrow a">The pipeline</div>
+               <h2 class="a">Five steps, two AI models, no path tracing</h2>
+               <div class="flow">${steps
+                 .map(
+                   ([title, text, tag], i) =>
+                     `<div class="step s"><div class="n">${i + 1}</div><b>${title}</b><span>${text}</span><i>${tag}</i></div>`,
+                 )
+                 .join("")}</div>
+             </div>${footer}`,
+            (f, node) => {
+              node.querySelectorAll(".a").forEach((item, i) => rise(item, (f - 4 - i * 6) / 18));
+              node.querySelectorAll(".s").forEach((item, i) => rise(item, (f - 28 - i * 22) / 20));
+            },
+          );
+          return;
+        }
+
+        // ------------------------------------------------------------------ the results
+        shots.forEach((shot, index) => {
+          const per = shot.propagation_seconds / shot.frames;
+          const node = scene(
+            200,
+            `<div class="shot">
+               <video class="before" muted playsinline preload="auto" src="${shot.before}"></video>
+               <video class="after" muted playsinline preload="auto" src="${shot.after}"></video>
+               <div class="line"></div><div class="knob">↔</div>
+               <div class="tag before">Original · Lumen background</div>
+               <div class="tag aft">AI · path-traced look</div>
+               <div class="count">RESULT ${index + 1} OF ${shots.length}</div>
+               <div class="lower">
+                 <div class="name"><small>${shot.label}</small>${shot.name}</div>
+                 <div class="stats">
+                   <div class="stat"><small>AI keyframe</small><b>${seconds(shot.keyframe_seconds)}<u>s</u></b></div>
+                   <div class="stat"><small>Propagation · ${shot.frames} frames</small><b>${seconds(shot.propagation_seconds)}<u>s</u></b></div>
+                   <div class="stat"><small>Propagation per frame</small><b>${per.toFixed(2)}<u>s</u></b></div>
+                 </div>
+               </div>
+             </div>`,
+            null,
+          );
+          const [before, after] = node.querySelectorAll("video");
+          const stage = node.querySelector(".shot");
+          const lower = node.querySelector(".lower");
+          scenes[scenes.length - 1].videos = [before, after];
+          scenes[scenes.length - 1].draw = async (f) => {
+            // The shot plays through and starts again; the cut sweeps so both looks are seen.
+            const time = (f % shot.frames) / FPS;
+            await Promise.all([seek(before, time), seek(after, time)]);
+            const sweep = f < 40 ? 100 - 50 * smooth(f / 40) : 50 + 34 * Math.sin(((f - 40) / 160) * Math.PI * 2);
+            stage.style.setProperty("--cut", sweep + "%");
+            rise(lower, (f - 8) / 18);
+          };
+        });
+
+        // ------------------------------------------------------------------ the times
+        const keyTotal = shots.reduce((sum, shot) => sum + shot.keyframe_seconds, 0);
+        const propTotal = shots.reduce((sum, shot) => sum + shot.propagation_seconds, 0);
+        const frameTotal = shots.reduce((sum, shot) => sum + shot.frames, 0);
+        const longest = Math.max(...shots.map((shot) => shot.keyframe_seconds + shot.propagation_seconds));
+        const minutes = (value) => `${Math.floor(value / 60)}<u>min</u> ${Math.round(value % 60)}<u>s</u>`;
+        scene(
+          300,
+          `<div class="wash" style="position:absolute;inset:0"></div>
+           <div class="times">
+             <div class="eyebrow a">Processing time · measured</div>
+             <h2 class="a">How long the two models took</h2>
+             <div class="grid">
+               <div class="a">
+                 <table>
+                   <tr><th>Shot</th><th class="r">AI keyframe</th><th class="r">Propagation</th><th class="r">Per frame</th><th></th></tr>
+                   ${shots
+                     .map(
+                       (shot) => `<tr class="row">
+                         <td class="shot-name">${shot.name}</td>
+                         <td class="r">${seconds(shot.keyframe_seconds)} s</td>
+                         <td class="r">${seconds(shot.propagation_seconds)} s</td>
+                         <td class="r">${(shot.propagation_seconds / shot.frames).toFixed(2)} s</td>
+                         <td class="bar"><div class="track"><s class="k" data-w="${(100 * shot.keyframe_seconds) / longest}"></s><s class="p" data-w="${(100 * shot.propagation_seconds) / longest}"></s></div></td>
+                       </tr>`,
+                     )
+                     .join("")}
+                 </table>
+                 <div class="legend"><span><i style="background:var(--pink)"></i>AI keyframe, one frame</span><span><i style="background:#b51686"></i>Propagation, ${shots[0].frames} frames</span><span>Per frame: propagation time for one frame</span></div>
+                 <div class="small-note">${data.note}</div>
+               </div>
+               <div class="tiles">
+                 <div class="tile big t"><small>Per frame of finished video</small><b>${((keyTotal + propTotal) / frameTotal).toFixed(2)}<u>s</u></b><span>Both models together, over all ${frameTotal} frames of the ${shots.length} shots.</span></div>
+                 <div class="tile t"><small>Per shot, on average</small><b>${minutes((keyTotal + propTotal) / shots.length)}</b><span>One ${(shots[0].frames / FPS).toFixed(0)}-second shot, keyframe and propagation.</span></div>
+                 <div class="tile t"><small>All ${shots.length} shots</small><b>${minutes(keyTotal + propTotal)}</b><span>${seconds(keyTotal)} s of keyframes, ${seconds(propTotal)} s of propagation.</span></div>
+               </div>
+             </div>
+           </div>${footer}`,
+          (f, node) => {
+            node.querySelectorAll(".a").forEach((item, i) => rise(item, (f - 4 - i * 6) / 18));
+            node.querySelectorAll(".row").forEach((row, i) => {
+              rise(row, (f - 30 - i * 9) / 16);
+              row.querySelectorAll("s").forEach((bar) => {
+                bar.style.width = Number(bar.dataset.w) * ease((f - 44 - i * 9) / 30) + "%";
+              });
+            });
+            node.querySelectorAll(".t").forEach((item, i) => rise(item, (f - 60 - i * 14) / 20));
+          },
+        );
+
+        // ------------------------------------------------------------------ the close
+        scene(
+          175,
+          `<div class="wash" style="position:absolute;inset:0"></div>
+           <div class="hero">
+             <div class="eyebrow a">Virtual production · proof of concept</div>
+             <h1 class="a" style="font-size:72px">From the shot folder to the reviewed composite, <em>end to end</em></h1>
+             <div class="points a">
+               <div><b>Real footage</b><span>${shots.length} shots from the stage test, day and night, run from one screen.</span></div>
+               <div><b>Two AI models</b><span>A keyframe model and a video model. No frame was path traced.</span></div>
+               <div><b>Measured</b><span>${((keyTotal + propTotal) / frameTotal).toFixed(2)} s per finished frame on one GPU, with every delivery check passed.</span></div>
+             </div>
+           </div>${footer}`,
+          (f, node) => node.querySelectorAll(".a").forEach((item, i) => rise(item, (f - 6 - i * 8) / 20)),
+        );
+      }
+
+      const FADE = 10;
+      let total = 0;
+      window.ready = (async () => {
+        const data = await (await fetch(params.get("data"))).json();
+        build(data, params.get("part") || "intro");
+        total = scenes.reduce((sum, item) => sum + item.frames, 0);
+        await document.fonts.ready;
+        await Promise.all(
+          [...document.querySelectorAll("video")].map(
+            (video) =>
+              new Promise((done) => {
+                if (video.readyState >= 2) return done();
+                video.addEventListener("loadeddata", () => done(), { once: true });
+              }),
+          ),
+        );
+        return total;
+      })();
+
+      /** Draw frame `frame` of the whole part. Resolves when the picture is ready to capture. */
+      window.renderAt = async (frame) => {
+        let start = 0;
+        for (const item of scenes) {
+          const local = frame - start;
+          const shown = local >= 0 && local < item.frames;
+          item.node.style.opacity = shown ? Math.min(1, (local + 1) / FADE, (item.frames - local) / FADE) : 0;
+          item.node.style.zIndex = shown ? 2 : 1;
+          if (shown && item.draw) await item.draw(local, item.node);
+          start += item.frames;
+        }
+        // Two paints, so what was just set is what gets captured.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        return true;
+      };
+    </script>
+  </body>
+</html>

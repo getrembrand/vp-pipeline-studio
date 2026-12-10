@@ -12,6 +12,8 @@ export type ClipStatus =
 export type JobStatus =
   | "queued"
   | "running"
+  /** The keyframe is made; the job waits for a person to propagate or replace it. */
+  | "keyframe_review"
   | "awaiting_review"
   | "approved"
   | "rejected"
@@ -33,6 +35,7 @@ export type StageKey =
 
 export type StageStatus =
   "pending" | "running" | "passed" | "failed" | "skipped";
+/** "image_lora" is TraceLift, the keyframe model; "path_traced" is the user's own still. */
 export type KeyframeSource = "path_traced" | "image_lora";
 export type FaultInjection =
   | "none"
@@ -91,6 +94,10 @@ export interface Clip {
   keyframe_frame: number;
   /** Set when a browser can show the keyframe file. */
   keyframe_url: string | null;
+  /** The frame chosen on the timeline for the generated keyframe. Null: none chosen. */
+  chosen_keyframe_frame: number | null;
+  /** The frame the generated keyframe is made from, counted from 0. */
+  generation_frame: number;
   /** Simulation only: a real file the stand-in model hands back as its output. */
   model_output_path: string | null;
   status: ClipStatus;
@@ -134,12 +141,13 @@ export interface Timeline {
 
 export type TimelineSource = "seed" | "package" | "resolve";
 /** "assumed" is demo data: named, but nothing on disk to check. */
-export type InputStatus = "ok" | "missing" | "assumed";
+export type InputStatus = "ok" | "missing" | "optional" | "assumed";
 
 export interface InputCheck {
   key:
     | "plate"
     | "matte"
+    | "background"
     | "unreal_take"
     | "camera_track"
     | "keyframe"
@@ -249,6 +257,15 @@ export interface Job {
   stages: StageRun[];
   worker_id: string | null;
   qc_checks: QcCheck[];
+  /** The keyframe this job uses, once made, and a URL when a browser can show it. */
+  keyframe: {
+    path: string;
+    frame_index: number;
+    source: KeyframeSource;
+    /** Measured: how long the keyframe model took. Null for a still the user gave. */
+    generation_seconds: number | null;
+  } | null;
+  keyframe_url: string | null;
   output: OutputSpec | null;
   quality: QualityScore | null;
   attention: Attention;
@@ -316,6 +333,8 @@ export interface SystemInfo {
   app_name: string;
   version: string;
   simulation_speed: number;
+  /** A job waits for a person once its keyframe is made. */
+  step_by_step: boolean;
   integrations: Integration[];
 }
 

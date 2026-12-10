@@ -1,7 +1,7 @@
 import { Send } from "lucide-react";
 import { useState } from "react";
 
-import { useSubmitJobs } from "@/api/queries";
+import { useSubmitJobs, useSystem } from "@/api/queries";
 import type {
   Clip,
   ClipPreflight,
@@ -21,14 +21,14 @@ const KEYFRAME_OPTIONS: Array<{
   hint: string;
 }> = [
   {
-    value: "path_traced",
-    label: "Path-traced keyframe",
-    hint: "One path-traced still you import for the shot. Closest to ground truth.",
+    value: "image_lora",
+    label: "TraceLift keyframe",
+    hint: "The keyframe model gives one Lumen frame a path-traced look. Nothing to import, no path tracing.",
   },
   {
-    value: "image_lora",
-    label: "Image model keyframe",
-    hint: "No path tracing at all. Faster, less exact.",
+    value: "path_traced",
+    label: "My own path-traced still",
+    hint: "One path-traced still you import for the shot.",
   },
 ];
 
@@ -63,11 +63,13 @@ function blocker(
 ): string {
   const missing = preflight
     .find((item) => item.clip_id === clipId)
-    // A keyframe made by the image model needs no path-traced still from the user.
+    // The user's own still is only needed when it is chosen: TraceLift makes one otherwise.
     ?.checks.filter(
       (check) =>
-        check.status === "missing" &&
-        !(check.key === "keyframe" && keyframe === "image_lora"),
+        check.status === "missing" ||
+        (check.status === "optional" &&
+          check.key === "keyframe" &&
+          keyframe === "path_traced"),
     )
     .map((check) => check.label.toLowerCase());
   return missing?.length ? `Missing: ${missing.join(", ")}` : "";
@@ -75,13 +77,13 @@ function blocker(
 
 export function SubmitPanel({ sendable, preflight }: SubmitPanelProps) {
   const submit = useSubmitJobs();
+  const stepByStep = useSystem().data?.step_by_step ?? true;
   // Track exclusions rather than inclusions, so a newly marked shot is ticked by default.
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   const [keyframeSource, setKeyframeSource] =
-    useState<KeyframeSource>("path_traced");
+    useState<KeyframeSource>("image_lora");
   const [lighting, setLighting] = useState<LightingMode>("keep");
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("sunset");
-  const [relightForeground, setRelightForeground] = useState(false);
   const [fault, setFault] = useState<FaultInjection>("none");
 
   // A shot with a gap in its inputs is never sent; the others still are.
@@ -104,7 +106,8 @@ export function SubmitPanel({ sendable, preflight }: SubmitPanelProps) {
         keyframe_source: keyframeSource,
         lighting,
         time_of_day: lighting === "change" ? timeOfDay : null,
-        relight_foreground: relightForeground,
+        // Asked for later, as its own step, once the result has been seen.
+        relight_foreground: false,
         fault,
       },
       { onSuccess: () => setFault("none") },
@@ -180,11 +183,7 @@ export function SubmitPanel({ sendable, preflight }: SubmitPanelProps) {
                 type="radio"
                 name="lighting"
                 checked={lighting === "change"}
-                onChange={() => {
-                  setLighting("change");
-                  // New light on the background usually means the actors need it too.
-                  setRelightForeground(true);
-                }}
+                onChange={() => setLighting("change")}
               />
               <span>Change to</span>
               <select
@@ -202,27 +201,6 @@ export function SubmitPanel({ sendable, preflight }: SubmitPanelProps) {
                   </option>
                 ))}
               </select>
-            </label>
-          </fieldset>
-
-          <fieldset className={styles.fieldset}>
-            <legend>Foreground · optional</legend>
-            <label className={styles.radioRow}>
-              <input
-                type="checkbox"
-                checked={relightForeground}
-                onChange={(event) => setRelightForeground(event.target.checked)}
-              />
-              <span>
-                Relight the foreground with AI
-                <small>
-                  Adjusts the light on the actors so they sit in the new
-                  background. Leave it off when they already match: the stage is
-                  then skipped.
-                  {lighting === "change" &&
-                    " Suggested, because the time of day changes."}
-                </small>
-              </span>
             </label>
           </fieldset>
 
@@ -248,8 +226,18 @@ export function SubmitPanel({ sendable, preflight }: SubmitPanelProps) {
             onClick={send}
             disabled={chosen.length === 0 || submit.isPending}
           >
-            <Send size={14} /> Send {pluralise(chosen.length, "shot")}
+            <Send size={14} />{" "}
+            {stepByStep
+              ? `Create keyframe for ${pluralise(chosen.length, "shot")}`
+              : `Send ${pluralise(chosen.length, "shot")}`}
           </Button>
+          {stepByStep && (
+            <p className={styles.sendHint}>
+              Step 1 of 3. The shot then waits for you: propagate the keyframe
+              if it is good, or upload your own. Relighting the foreground is
+              offered once the result is on V2.
+            </p>
+          )}
         </div>
       )}
     </Panel>

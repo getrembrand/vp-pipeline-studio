@@ -13,13 +13,7 @@ import {
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 
-import {
-  useDataset,
-  useJobs,
-  useResetDemo,
-  useSystem,
-  useTimeline,
-} from "@/api/queries";
+import { useDataset, useJobs, useResetDemo, useTimeline } from "@/api/queries";
 import { type ConnectionState, useLiveEvents } from "@/api/useLiveEvents";
 import { Button } from "@/components/ui";
 import { ImportDialog } from "@/features/import/ImportDialog";
@@ -42,7 +36,6 @@ const CONNECTION_LABEL: Record<ConnectionState, string> = {
 
 export function AppShell() {
   const connection = useLiveEvents();
-  const { data: system } = useSystem();
   const { data: timeline } = useTimeline();
   const { data: jobs = [] } = useJobs();
   const { data: dataset } = useDataset(showTrainingData);
@@ -58,8 +51,6 @@ export function AppShell() {
   const gateCount = dataset?.pairs.filter(
     (pair) => pair.status === "awaiting_gate",
   ).length;
-  const isSimulated =
-    system?.integrations.some((integration) => integration.simulated) ?? true;
 
   const navItems: NavItem[] = [
     { to: "/timeline", label: "Timeline", icon: Rows3 },
@@ -100,9 +91,6 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
-        <p className={styles.sidebarNote} data-sim-note>
-          Simulator for the Resolve round trip. No footage is read or written.
-        </p>
       </aside>
 
       <div className={styles.main}>
@@ -114,11 +102,6 @@ export function AppShell() {
             </span>
           </div>
           <div className={styles.topbarRight}>
-            {isSimulated && (
-              <span className={styles.simulated} data-sim-note>
-                Simulation mode
-              </span>
-            )}
             <span className={clsx(styles.connection, styles[connection])}>
               {CONNECTION_LABEL[connection]}
             </span>
@@ -127,17 +110,21 @@ export function AppShell() {
                 size="small"
                 onClick={() => setImporting(true)}
                 title="Read shots from a folder on disk instead of the demo timeline"
+                aria-label="Open shot folder"
               >
-                <FolderOpen size={13} /> Open shot folder
+                <FolderOpen size={13} />{" "}
+                <span className={styles.buttonText}>Open shot folder</span>
               </Button>
             )}
             <Button
               size="small"
               onClick={() => reset.mutate()}
               disabled={reset.isPending}
-              title="Clear all jobs and restore the starting timeline"
+              title="Undo all changes: clear jobs, marks and results, and start again from the shots as first opened"
+              aria-label="Reset changes"
             >
-              <RotateCcw size={13} /> Reset demo
+              <RotateCcw size={13} />{" "}
+              <span className={styles.buttonText}>Reset changes</span>
             </Button>
           </div>
         </header>

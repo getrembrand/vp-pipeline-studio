@@ -45,7 +45,7 @@ def classify(
     if job.status in DELIVERED_STATUSES and _is_outlier(job, quality_threshold, peer_durations):
         return Attention.OUTLIER
 
-    if job.status is JobStatus.AWAITING_REVIEW:
+    if job.status in (JobStatus.AWAITING_REVIEW, JobStatus.KEYFRAME_REVIEW):
         return Attention.CREATIVE_DECISION
     return Attention.NONE
 

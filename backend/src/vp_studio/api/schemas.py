@@ -10,6 +10,12 @@ class MarkClipRequest(BaseModel):
     marked: bool
 
 
+class KeyframeFrameRequest(BaseModel):
+    """The frame of the shot to make the keyframe from, counted from 0."""
+
+    frame_index: int = Field(ge=0)
+
+
 class SubmitJobsRequest(JobOptions):
     """The panel's choices plus the shots they apply to."""
 
@@ -44,6 +50,7 @@ class SystemInfo(BaseModel):
     app_name: str
     version: str
     simulation_speed: float
+    step_by_step: bool  # a job waits for a person once its keyframe is made
     integrations: list[Integration]
 
 

@@ -7,12 +7,31 @@ import {
   useLoadFolder,
   useSampleFolder,
 } from "@/api/queries";
+import type { ClipPreflight, InputCheck } from "@/api/types";
 import { Button } from "@/components/ui";
 import { pluralise } from "@/lib/format";
 import { toast } from "@/lib/toastStore";
 
 import { CheckMark } from "./CheckMark";
 import styles from "./import.module.css";
+
+/** What a shot needs, then the one optional input: the columns of the table, in order. */
+const COLUMNS: { key: InputCheck["key"]; label: string }[] = [
+  { key: "plate", label: "Plate" },
+  { key: "matte", label: "Matte" },
+  { key: "background", label: "Background video" },
+  { key: "frame_range", label: "Length (from plate)" },
+  { key: "format", label: "Format (from plate)" },
+  { key: "keyframe", label: "PT keyframe (optional)" },
+];
+
+/** Everything that stops a shot, by name, including what has no column of its own. */
+function missing(shot: ClipPreflight): string {
+  return shot.checks
+    .filter((item) => item.status === "missing")
+    .map((item) => item.label.toLowerCase())
+    .join(", ");
+}
 
 /**
  * Opens a shot folder in two steps: check what it holds, then put it on the timeline.
@@ -57,7 +76,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       <h2>Open a shot folder</h2>
       <p className={styles.lead}>
         Give the folder that holds <span className="mono">shots/</span>. The app
-        finds each shot's plate, matte, camera track and previews by their
+        finds each shot's plate, matte, background video and keyframe by their
         sub-folders. No files are copied or uploaded.
       </p>
 
@@ -81,8 +100,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           className={styles.sample}
           onClick={() => check(sample.path ?? "")}
         >
-          Try the sample folder (test clips and placeholders, with gaps on
-          purpose)
+          Use the POC folder
         </button>
       )}
 
@@ -99,8 +117,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             <thead>
               <tr>
                 <th>Shot</th>
-                {preview.shots[0]?.checks.map((item) => (
-                  <th key={item.key}>{item.label}</th>
+                {COLUMNS.map((column) => (
+                  <th key={column.key}>{column.label}</th>
                 ))}
                 <th>Status</th>
               </tr>
@@ -109,13 +127,18 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
               {preview.shots.map((shot) => (
                 <tr key={shot.clip_id}>
                   <td className="mono">{shot.clip_name}</td>
-                  {shot.checks.map((item) => (
-                    <td key={item.key}>
-                      <CheckMark check={item} />
-                    </td>
-                  ))}
+                  {COLUMNS.map((column) => {
+                    const item = shot.checks.find(
+                      (candidate) => candidate.key === column.key,
+                    );
+                    return (
+                      <td key={column.key}>
+                        {item && <CheckMark check={item} />}
+                      </td>
+                    );
+                  })}
                   <td className={shot.ready ? styles.ok : styles.missing}>
-                    {shot.ready ? "Ready" : "Needs a fix"}
+                    {shot.ready ? "Ready" : `Missing: ${missing(shot)}`}
                   </td>
                 </tr>
               ))}
@@ -128,8 +151,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           ))}
           {ready < preview.shots.length && (
             <p className={styles.muted}>
-              Shots that need a fix still open. They cannot be sent until the
-              gap is filled, and a missing take can be picked on the timeline.
+              Shots with something missing still open. They cannot be sent until
+              the gap is filled.
             </p>
           )}
         </>

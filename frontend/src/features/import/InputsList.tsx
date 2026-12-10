@@ -17,6 +17,7 @@ const EDITABLE: Partial<Record<InputCheck["key"], keyof ClipInputs>> = {
 const FILE_CHECKS: ReadonlySet<InputCheck["key"]> = new Set([
   "plate",
   "matte",
+  "background",
   "camera_track",
 ]);
 
@@ -26,6 +27,16 @@ function shortDetail(check: InputCheck): string {
     return check.detail;
   return check.detail.split("/").pop() ?? check.detail;
 }
+
+/** What a shot needs, and the optional keyframe. The Unreal take and camera track are not used. */
+const SHOWN: ReadonlySet<InputCheck["key"]> = new Set([
+  "plate",
+  "matte",
+  "background",
+  "frame_range",
+  "format",
+  "keyframe",
+]);
 
 const TAKES_LIST = "known-unreal-takes";
 
@@ -69,78 +80,87 @@ export function InputsList({
         Inputs · {preflight.ready ? "ready to send" : "not ready to send"}
       </p>
       <ul className={styles.inputs}>
-        {preflight.checks.map((check) => {
-          const field = EDITABLE[check.key];
-          const isEditing = editing === check.key && field;
-          return (
-            <li key={check.key}>
-              <CheckMark check={check} />
-              <span className={styles.inputLabel}>{check.label}</span>
-              {check.key === "keyframe" && editing === "keyframe" ? (
-                <KeyframeImport
-                  clip={clip}
-                  onDone={() => setEditing(undefined)}
-                />
-              ) : isEditing ? (
-                <form onSubmit={(event) => save(event, field)}>
-                  <input
-                    value={value}
-                    onChange={(event) => setValue(event.target.value)}
-                    list={check.key === "unreal_take" ? TAKES_LIST : undefined}
-                    placeholder={
-                      check.key === "unreal_take"
-                        ? "Pick or type a take"
-                        : "File path"
-                    }
-                    aria-label={check.label}
-                    autoFocus
+        {preflight.checks
+          .filter((check) => SHOWN.has(check.key) || check.status === "missing")
+          .map((check) => {
+            const field = EDITABLE[check.key];
+            const isEditing = editing === check.key && field;
+            return (
+              <li key={check.key}>
+                <CheckMark check={check} />
+                <span className={styles.inputLabel}>
+                  {check.label}
+                  {check.key === "keyframe" && " (optional)"}
+                </span>
+                {check.key === "keyframe" && editing === "keyframe" ? (
+                  <KeyframeImport
+                    clip={clip}
+                    onDone={() => setEditing(undefined)}
                   />
-                  <Button
-                    type="submit"
-                    size="small"
-                    disabled={!value.trim() || setInputs.isPending}
-                  >
-                    Save
-                  </Button>
-                  <Button
-                    size="small"
-                    variant="ghost"
-                    onClick={() => setEditing(undefined)}
-                  >
-                    Cancel
-                  </Button>
-                </form>
-              ) : (
-                <>
-                  <span
-                    className={`mono ${styles.inputDetail}`}
-                    title={check.detail}
-                  >
-                    {shortDetail(check)}
-                  </span>
-                  {check.key === "keyframe" && canImportKeyframe && (
+                ) : isEditing ? (
+                  <form onSubmit={(event) => save(event, field)}>
+                    <input
+                      value={value}
+                      onChange={(event) => setValue(event.target.value)}
+                      list={
+                        check.key === "unreal_take" ? TAKES_LIST : undefined
+                      }
+                      placeholder={
+                        check.key === "unreal_take"
+                          ? "Pick or type a take"
+                          : "File path"
+                      }
+                      aria-label={check.label}
+                      autoFocus
+                    />
+                    <Button
+                      type="submit"
+                      size="small"
+                      disabled={!value.trim() || setInputs.isPending}
+                    >
+                      Save
+                    </Button>
                     <Button
                       size="small"
-                      variant={clip.keyframe_path ? "ghost" : "default"}
-                      onClick={() => setEditing("keyframe")}
+                      variant="ghost"
+                      onClick={() => setEditing(undefined)}
                     >
-                      {clip.keyframe_path ? "Change" : "Import"}
+                      Cancel
                     </Button>
-                  )}
-                  {editable && field && (
-                    <Button
-                      size="small"
-                      variant={check.status === "missing" ? "default" : "ghost"}
-                      onClick={() => start(check)}
+                  </form>
+                ) : (
+                  <>
+                    <span
+                      className={`mono ${styles.inputDetail}`}
+                      title={check.detail}
                     >
-                      {check.status === "missing" ? "Fix" : "Change"}
-                    </Button>
-                  )}
-                </>
-              )}
-            </li>
-          );
-        })}
+                      {shortDetail(check)}
+                    </span>
+                    {check.key === "keyframe" && canImportKeyframe && (
+                      <Button
+                        size="small"
+                        variant={clip.keyframe_path ? "ghost" : "default"}
+                        onClick={() => setEditing("keyframe")}
+                      >
+                        {clip.keyframe_path ? "Change" : "Import"}
+                      </Button>
+                    )}
+                    {editable && field && (
+                      <Button
+                        size="small"
+                        variant={
+                          check.status === "missing" ? "default" : "ghost"
+                        }
+                        onClick={() => start(check)}
+                      >
+                        {check.status === "missing" ? "Fix" : "Change"}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </li>
+            );
+          })}
       </ul>
       <datalist id={TAKES_LIST}>
         {takes.map((take) => (

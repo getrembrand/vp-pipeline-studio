@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+from vp_studio.adapters.package.frame_pictures import FramePictures
 from vp_studio.domain.enums import ClipStatus
 from vp_studio.domain.errors import InvalidStateError, NotFoundError
 from vp_studio.domain.models import Clip, ClipInputs, ClipPreflight, Timeline
@@ -18,8 +19,13 @@ _UNMARKABLE = frozenset({ClipStatus.MARKED, ClipStatus.REJECTED})
 
 class TimelineService:
     def __init__(
-        self, resolve: ResolveGateway, notifier: Notifier, keyframes: KeyframeStore
+        self,
+        resolve: ResolveGateway,
+        notifier: Notifier,
+        keyframes: KeyframeStore,
+        frames: FramePictures,
     ) -> None:
+        self._frames = frames
         self._resolve = resolve
         self._notifier = notifier
         self._keyframes = keyframes
@@ -34,6 +40,9 @@ class TimelineService:
     async def set_inputs(self, clip_id: str, inputs: ClipInputs) -> ClipPreflight:
         """Correct where a shot's take, matte or camera track is, then check it again."""
         await self._editable(clip_id)
+        return await self._apply_inputs(clip_id, inputs)
+
+    async def _apply_inputs(self, clip_id: str, inputs: ClipInputs) -> ClipPreflight:
         clip = await self._resolve.set_clip_inputs(clip_id, self._with_preview(clip_id, inputs))
         timeline = await self._resolve.get_timeline()
         self._notifier.timeline_updated(timeline)
@@ -45,24 +54,57 @@ class TimelineService:
         filename: str,
         chunks: AsyncIterator[bytes],
         frame_index: int | None,
+        *,
+        default_frame: int = 0,
+        while_waiting: bool = False,
     ) -> ClipPreflight:
         """Take a path-traced still from the user as this shot's keyframe.
 
         ``frame_index`` counts from 0. When it is not given, it is read from a timecode
-        in the file name, and otherwise the first frame of the shot is used.
+        in the file name, and otherwise ``default_frame`` is used. ``while_waiting`` is
+        for a job that waits on its keyframe: the shot is busy, but this is the one
+        change it is waiting for.
         """
-        clip = await self._editable(clip_id)
+        clip = await (self._resolve.get_clip(clip_id) if while_waiting else self._editable(clip_id))
         timeline = await self._resolve.get_timeline()
         if frame_index is None:
-            frame_index = frame_from_name(filename, clip, timeline.fps) or 0
+            named = frame_from_name(filename, clip, timeline.fps)
+            frame_index = default_frame if named is None else named
         if not 0 <= frame_index < max(clip.frame_count, 1):
             raise InvalidStateError(
-                f"Frame {frame_index + 1} is outside {clip.name} ({clip.frame_count} frames)."
+                f"Frame {frame_index} is outside {clip.name} (frames 0 to {clip.frame_count - 1})."
             )
         target = await self._keyframes.save(clip, filename, chunks)
-        return await self.set_inputs(
+        return await self._apply_inputs(
             clip_id, ClipInputs(keyframe_path=str(target), keyframe_frame=frame_index)
         )
+
+    async def choose_keyframe_frame(self, clip_id: str, frame_index: int) -> Clip:
+        """Choose which frame of the shot TraceLift makes the keyframe from (counted from 0).
+
+        A still the user gave stays tied to its own frame: this only moves the frame the
+        model works from.
+        """
+        clip = await self._editable(clip_id)
+        if not 0 <= frame_index < max(clip.frame_count, 1):
+            raise InvalidStateError(
+                f"Frame {frame_index} is outside {clip.name} (frames 0 to {clip.frame_count - 1})."
+            )
+        clip = await self._resolve.set_clip_inputs(clip_id, {"chosen_keyframe_frame": frame_index})
+        self._notifier.timeline_updated(await self._resolve.get_timeline())
+        return clip
+
+    async def background_frame(self, clip_id: str, frame_index: int) -> Path:
+        """A small picture of one frame of the shot's original background video."""
+        clip = await self._resolve.get_clip(clip_id)
+        if not 0 <= frame_index < max(clip.frame_count, 1):
+            raise NotFoundError(
+                f"Frame {frame_index} is outside {clip.name} (frames 0 to {clip.frame_count - 1})."
+            )
+        if not clip.lumen_path:
+            raise NotFoundError(f"{clip.name} has no background video.")
+        timeline = await self._resolve.get_timeline()
+        return await self._frames.picture(clip.lumen_path, frame_index, timeline.fps)
 
     async def remove_keyframe(self, clip_id: str) -> ClipPreflight:
         clip = await self._editable(clip_id)

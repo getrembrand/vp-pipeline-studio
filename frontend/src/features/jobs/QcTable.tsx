@@ -14,7 +14,7 @@ export function QcTable({ checks }: { checks: QcCheck[] }) {
     );
   }
   return (
-    <table className={styles.table}>
+    <table className={`${styles.table} ${styles.qcTable}`}>
       <thead>
         <tr>
           <th>Check</th>

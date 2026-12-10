@@ -1,10 +1,13 @@
 """HTTP-level tests: routing, status codes and error mapping."""
 
+import asyncio
 import time
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tests.conftest import MARKED_CLIP, UNTOUCHED_CLIP
+from vp_studio.ports.event_bus import Event, EventType
 
 
 def wait_for_status(client: TestClient, job_id: str, expected: str, timeout: float = 5.0) -> dict:
@@ -23,7 +26,8 @@ def test_health_and_system(client: TestClient) -> None:
     assert [item["name"] for item in info["integrations"]] == [
         "DaVinci Resolve",
         "Unreal Engine",
-        "Rembrand model",
+        "TraceLift",
+        "LTX Ripple video model",
         "Quality metric",
     ]
     assert all(item["simulated"] for item in info["integrations"])
@@ -97,3 +101,34 @@ def test_dataset_gate_over_http(client: TestClient) -> None:
 
     client.post("/api/reset")
     assert client.get("/api/dataset").json()["accepted"] == 6
+
+
+@pytest.mark.anyio
+async def test_the_heartbeat_is_sent_even_while_events_keep_coming() -> None:
+    """A running job sends updates without a pause; the page must still hear the heartbeat."""
+    from vp_studio.api.routes import events
+
+    class Busy:
+        def subscribe(self):  # an event every 10 ms, for ever
+            async def flow():
+                while True:
+                    await asyncio.sleep(0.01)
+                    yield Event(type=EventType.WORKERS_UPDATED, payload={})
+
+            return flow()
+
+    class Request:
+        async def is_disconnected(self) -> bool:
+            return False
+
+    original = events._HEARTBEAT_SECONDS
+    events._HEARTBEAT_SECONDS = 0.05
+    try:
+        stream = events._stream(Request(), Busy())  # type: ignore[arg-type]
+        seen = [await anext(stream) for _ in range(40)]
+        await stream.aclose()
+    finally:
+        events._HEARTBEAT_SECONDS = original
+    beats = sum(1 for text in seen if text.startswith("event: ping"))
+    assert beats >= 3  # the first one, and more among the 39 that follow
+    assert beats < len(seen)  # the events themselves still come through

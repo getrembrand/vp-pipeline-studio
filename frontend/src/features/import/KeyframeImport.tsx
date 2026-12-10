@@ -27,8 +27,8 @@ export function KeyframeImport({ clip, onDone }: KeyframeImportProps) {
   const frameIsValid =
     frameNumber === undefined ||
     (Number.isInteger(frameNumber) &&
-      frameNumber >= 1 &&
-      frameNumber <= clip.frame_count);
+      frameNumber >= 0 &&
+      frameNumber < clip.frame_count);
   const pending = importKeyframe.isPending || removeKeyframe.isPending;
   const error = importKeyframe.error ?? removeKeyframe.error;
 
@@ -36,11 +36,10 @@ export function KeyframeImport({ clip, onDone }: KeyframeImportProps) {
     event.preventDefault();
     if (!file || !frameIsValid) return;
     importKeyframe.mutate(
-      // The screen counts frames from 1, the API from 0.
       {
         clipId: clip.id,
         file,
-        frameIndex: frameNumber === undefined ? undefined : frameNumber - 1,
+        frameIndex: frameNumber,
       },
       { onSuccess: onDone },
     );
@@ -58,14 +57,14 @@ export function KeyframeImport({ clip, onDone }: KeyframeImportProps) {
         <span>Frame</span>
         <input
           type="number"
-          min={1}
-          max={clip.frame_count}
+          min={0}
+          max={clip.frame_count - 1}
           value={frame}
           placeholder="auto"
           aria-invalid={!frameIsValid}
           onChange={(event) => setFrame(event.target.value)}
         />
-        <span>of {clip.frame_count}</span>
+        <span>(0 to {clip.frame_count - 1})</span>
       </label>
       <div className={styles.keyframeActions}>
         <Button
@@ -94,7 +93,7 @@ export function KeyframeImport({ clip, onDone }: KeyframeImportProps) {
       <p className={styles.keyframeHint}>
         {error
           ? error.message
-          : "One path-traced still of this shot. Leave Frame empty to read it from a timecode in the file name; without one, frame 1 is used."}
+          : "One path-traced still of this shot. Leave Frame empty to read it from a timecode in the file name; without one, frame 0 is used."}
       </p>
     </form>
   );

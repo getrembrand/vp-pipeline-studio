@@ -1,13 +1,18 @@
 """The edit timeline and the producer's marks."""
 
+import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse
 
+from vp_studio.adapters.package.web_pictures import web_picture
 from vp_studio.api.deps import TimelineServiceDep
-from vp_studio.api.schemas import MarkClipRequest
+from vp_studio.api.schemas import KeyframeFrameRequest, MarkClipRequest
 from vp_studio.domain.models import Clip, ClipInputs, ClipPreflight, Timeline
+
+# These addresses carry the file's time of change, so the browser may keep the answer.
+STAMPED = {"Cache-Control": "private, max-age=86400"}
 
 router = APIRouter(prefix="/timeline", tags=["timeline"])
 
@@ -34,6 +39,23 @@ async def set_clip_inputs(
     return await service.set_inputs(clip_id, body)
 
 
+@router.patch("/clips/{clip_id}/keyframe-frame", response_model=Clip)
+async def choose_keyframe_frame(
+    clip_id: str, body: KeyframeFrameRequest, service: TimelineServiceDep
+) -> Clip:
+    """Choose which frame of the shot TraceLift makes the keyframe from."""
+    return await service.choose_keyframe_frame(clip_id, body.frame_index)
+
+
+@router.get("/clips/{clip_id}/background-frame/{frame_index}")
+async def background_frame(
+    clip_id: str, frame_index: int, service: TimelineServiceDep
+) -> FileResponse:
+    """A small picture of one frame of the shot's original background video."""
+    picture = await service.background_frame(clip_id, frame_index)
+    return FileResponse(picture, headers={"Cache-Control": "private, max-age=3600"})
+
+
 @router.put("/clips/{clip_id}/keyframe", response_model=ClipPreflight)
 async def import_keyframe(
     clip_id: str,
@@ -52,5 +74,11 @@ async def remove_keyframe(clip_id: str, service: TimelineServiceDep) -> ClipPref
 
 
 @router.get("/clips/{clip_id}/keyframe/file")
-async def keyframe_file(clip_id: str, service: TimelineServiceDep) -> FileResponse:
-    return FileResponse(await service.keyframe_file(clip_id))
+async def keyframe_file(
+    clip_id: str, service: TimelineServiceDep, full: bool = False
+) -> FileResponse:
+    """The shot's own still: a small copy for the screen, or the file itself with ``full``."""
+    path = await service.keyframe_file(clip_id)
+    if not full:
+        path = await asyncio.to_thread(web_picture, path)
+    return FileResponse(path, headers=STAMPED)

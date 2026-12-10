@@ -7,8 +7,14 @@ with a fake that mimics them. Three things are assumptions until tried on a real
 * The clip property names read in ``_PROPERTY_*`` below. The README does not list them.
 * Whether ``endFrame`` in ``AppendToTimeline`` is inclusive. ``place_result`` tries one
   reading, checks the placed length, and falls back to the other.
-* How a shot maps to its matte, camera track and Unreal take. ``locate_layers`` uses this
-  app's own naming rule and fails clearly when the files are not there.
+* How a shot maps to its camera track and Unreal take. ``locate_layers`` uses this app's
+  own naming rule for those and fails clearly when the files are not there.
+
+Layers follow Whisper's own convention (``domain/whisper_naming.py``): the clip on V1 is
+the composite made on stage; its matte and stage background are the same name with COMP
+swapped for MATTE or BG; the camera original is the clip in the RAW folder that was
+rolling at the same timecode. The result goes on the track above, and V1 is left as it is.
+A clip that is not named that way is treated as the plate itself, as before.
 
 Resolve must be running with a project and timeline open, and Preferences > System >
 General > "External scripting using" must be set to Local. Set ``RESOLVE_SCRIPT_API``,
@@ -17,10 +23,12 @@ General > "External scripting using" must be set to Local. Set ``RESOLVE_SCRIPT_
 
 import asyncio
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from vp_studio.adapters.package.probe import probe
+from vp_studio.domain import whisper_naming
 from vp_studio.domain.enums import ClipStatus, TimelineSource
 from vp_studio.domain.errors import DomainError, InvalidStateError, NotFoundError, StageFailure
 from vp_studio.domain.models import (
@@ -31,6 +39,7 @@ from vp_studio.domain.models import (
     ResultClip,
     Timeline,
 )
+from vp_studio.domain.timecode import frames_to_timecode, timecode_to_frames
 
 ORIGINALS_TRACK = 1
 RESULTS_TRACK = 2
@@ -55,6 +64,10 @@ _PROPERTY_COLOURSPACE = "Input Color Space"
 _PROPERTY_CAMERA = "Camera #"
 _PROPERTY_SCENE = "Scene"
 _PROPERTY_TAKE = "Take"
+_PROPERTY_START_TIMECODE = "Start TC"
+
+# Finds the camera original in a folder: (folder, first frame, frame count, fps) -> path.
+PlateFinder = Callable[[str, int, int, int], str | None]
 
 
 class ResolveUnavailableError(DomainError):
@@ -83,8 +96,9 @@ class ResolveScriptingGateway:
     description = "Resolve scripting API (current project and timeline)"
     simulated = False
 
-    def __init__(self, resolve: Any) -> None:
+    def __init__(self, resolve: Any, find_plate: PlateFinder | None = None) -> None:
         self._resolve = resolve
+        self._find_plate = find_plate or PlateIndex().find
         self._lock = asyncio.Lock()  # the scripting API is used from one thread at a time
         self._notes: dict[str, str] = {}
         self._inputs: dict[str, dict[str, object]] = {}  # the user's corrections, by clip id
@@ -115,6 +129,11 @@ class ResolveScriptingGateway:
             unreal_take=clip.unreal_take,
             camera_track=clip.camera_track,
         )
+        if not layers.raw_plate:
+            raise StageFailure(
+                f"No camera original was found for {clip.name}: no clip in the RAW folder "
+                "covers its timecode."
+            )
         missing = [
             path
             for path in (layers.raw_plate, layers.matte, layers.camera_track)
@@ -184,12 +203,13 @@ class ResolveScriptingGateway:
             return self._cached[1]
 
         project, timeline = self._open_timeline()
-        clips = [self._to_clip(item, project) for item in self._originals(timeline)]
+        fps = _frame_rate(timeline.GetSetting("timelineFrameRate"))
+        clips = [self._to_clip(item, project, fps) for item in self._originals(timeline)]
         present = {clip.id for clip in clips}
         result = Timeline(
             id=timeline.GetUniqueId(),
             name=timeline.GetName(),
-            fps=_frame_rate(timeline.GetSetting("timelineFrameRate")),
+            fps=fps,
             source=TimelineSource.RESOLVE,
             clips=clips,
             results=[entry for clip_id, (entry, _) in self._results.items() if clip_id in present],
@@ -197,9 +217,11 @@ class ResolveScriptingGateway:
         self._cached = (time.monotonic(), result)
         return result
 
-    def _to_clip(self, item: Any, project: Any) -> Clip:
+    def _to_clip(self, item: Any, project: Any, fps: int) -> Clip:
         properties = item.GetMediaPoolItem().GetClipProperty() or {}
         clip_id = item.GetUniqueId()
+        path = str(properties.get(_PROPERTY_PATH) or "")
+        layers = self._stage_layers(path, item, properties, fps)
         return Clip(
             id=clip_id,
             name=Path(item.GetName()).stem,
@@ -216,14 +238,37 @@ class ResolveScriptingGateway:
             ),
             codec=str(properties.get(_PROPERTY_CODEC) or "Unknown"),
             bit_depth=_integer(properties.get(_PROPERTY_BIT_DEPTH)),
-            source_path=str(properties.get(_PROPERTY_PATH) or ""),
             **{
+                "source_path": path,
                 "unreal_take": str(properties.get(_PROPERTY_TAKE) or ""),
+                **layers,
                 **self._inputs.get(clip_id, {}),
             },
             status=_STATUS_BY_COLOUR.get(item.GetClipColor() or "", ClipStatus.UNTOUCHED),
             note=self._notes.get(clip_id),
         )
+
+    def _stage_layers(
+        self, path: str, item: Any, properties: Mapping[str, Any], fps: int
+    ) -> dict[str, object]:
+        """Plate, matte and stage background of a clip named the way Whisper names a comp."""
+        if whisper_naming.layer_of(path) != whisper_naming.COMP:
+            return {}
+        layers: dict[str, object] = {
+            "matte_path": whisper_naming.sibling(path, whisper_naming.MATTE),
+            "lumen_path": whisper_naming.sibling(path, whisper_naming.BACKGROUND),
+            "source_path": "",  # the comp is not the plate; filled in below when found
+        }
+        start = str(properties.get(_PROPERTY_START_TIMECODE) or "")
+        folder = whisper_naming.raw_folder(path)
+        if ":" not in start or folder is None:
+            return layers
+        first_frame = timecode_to_frames(start.replace(";", ":"), fps) + _source_offset(item)
+        layers["source_timecode"] = frames_to_timecode(first_frame, fps)
+        plate = self._find_plate(folder, first_frame, item.GetDuration(), fps)
+        if plate:
+            layers["source_path"] = plate
+        return layers
 
     def _write_status(self, clip_id: str, status: ClipStatus, note: str | None) -> None:
         _, timeline = self._open_timeline()
@@ -300,6 +345,48 @@ class ResolveScriptingGateway:
         _, timeline = self._open_timeline()
         timeline.DeleteClips([entry[1]], False)
         self._cached = None
+
+
+class PlateIndex:
+    """Finds which camera original was rolling at a given timecode, by reading the files."""
+
+    def __init__(self) -> None:
+        self._ranges: dict[str, tuple[int, int] | None] = {}  # path -> (first frame, count)
+
+    def find(self, folder: str, first_frame: int, frame_count: int, fps: int) -> str | None:
+        root = Path(folder)
+        if not root.is_dir():
+            return None
+        for path in sorted(root.iterdir()):
+            if path.suffix.lower() not in {".mov", ".mxf", ".mp4", ".braw"}:
+                continue
+            span = self._range(path, fps)
+            if span and span[0] <= first_frame and first_frame + frame_count <= span[0] + span[1]:
+                return str(path)
+        return None
+
+    def _range(self, path: Path, fps: int) -> tuple[int, int] | None:
+        key = str(path)
+        if key not in self._ranges:
+            info = probe(path)
+            self._ranges[key] = (
+                (timecode_to_frames(info.timecode.replace(";", ":"), fps), info.frame_count)
+                if info and info.timecode and info.frame_count
+                else None
+            )
+        return self._ranges[key]
+
+
+def _source_offset(item: Any) -> int:
+    """How many frames into its source file the clip on the timeline starts."""
+    for name in ("GetSourceStartFrame", "GetLeftOffset"):
+        method = getattr(item, name, None)
+        if method is not None:
+            try:
+                return int(method())
+            except (TypeError, ValueError):
+                continue
+    return 0
 
 
 def _frame_rate(setting: object) -> int:

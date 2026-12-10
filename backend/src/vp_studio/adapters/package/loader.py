@@ -54,6 +54,7 @@ class ShotMedia(BaseModel):
     sources: dict[str, str]
     plate: str | None = None
     poster_frame: int = 0  # the frame the still of each view is taken from
+    screen: str = "green"  # the stage screen colour behind the actors: "green" or "blue"
 
 
 class LoadedPackage(BaseModel):
@@ -105,6 +106,10 @@ def load_package(folder: str) -> LoadedPackage:
     return LoadedPackage(timeline=timeline, notes=notes, takes=takes)
 
 
+def _optional(path: Path | None) -> str | None:
+    return str(path) if path else None
+
+
 def _read_shot(
     root: Path, shot_dir: Path, clip_id: str, default_start: int, fps: int, notes: list[str]
 ) -> Clip:
@@ -136,6 +141,7 @@ def _read_shot(
         unreal_take=str(meta.get("unreal_take") or ""),
         matte_path=str(_first_file(shot_dir / "02_matte") or shot_dir / "02_matte"),
         camera_track_path=str(_first_file(shot_dir / "03_unreal") or shot_dir / "03_unreal"),
+        lumen_path=_optional(_first_file(shot_dir / "04_lumen")),
         keyframe_path=str(keyframe) if keyframe else None,
         keyframe_frame=_keyframe_frame(meta, keyframe, start_frame, frame_count, fps),
         keyframe_url=stills.get("keyframe_path_traced") if keyframe else None,

@@ -69,15 +69,29 @@ class Clip(BaseModel):
     # Where the matte and the camera track are. None means: next to the plate, by naming rule.
     matte_path: str | None = None
     camera_track_path: str | None = None
+    # True when the camera move was recorded inside the Unreal take itself (a stage take
+    # with its own tracked camera), so there is no separate camera track file to find.
+    camera_in_take: bool = False
     # A path-traced still of one frame, given by the user. The model spreads its look
-    # over the shot. None means no keyframe was given.
+    # over the shot. None means no keyframe was given: TraceLift then makes one.
     keyframe_path: str | None = None
     keyframe_frame: int = 0  # which frame of the shot it shows, counted from 0
     keyframe_url: str | None = None  # set when a browser can show the file
+    # The stage screen colour behind the actors, "green" or "blue": how the plate is keyed.
+    screen: str = "green"
+    # The frame the user chose on the timeline for TraceLift to make the keyframe from,
+    # counted from 0. None: frame 0.
+    chosen_keyframe_frame: int | None = None
     # Simulation only: a real file the stand-in model hands back as its output.
     model_output_path: str | None = None
-    # Simulation only: the folder's real Lumen render, depth and normals, when it has them.
+    # The original background at the keyframe's frame, as a still: what the keyframe
+    # model is given. None when the folder has no such still.
+    background_frame_path: str | None = None
+    # The original background video the user gives for the shot (the Lumen render). Both
+    # models are given it. The folder's depth and normals, when it has them, are not used.
     lumen_path: str | None = None
+    # True for a shot read from real footage: a placeholder then never invents its output.
+    real_footage: bool = False
     depth_path: str | None = None
     normals_path: str | None = None
     source_timecode: str | None = None  # the plate file's own start timecode
@@ -96,6 +110,13 @@ class Clip(BaseModel):
     def end_frame(self) -> int:
         """Absolute timeline frame, exclusive."""
         return self.start_frame + self.frame_count
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def generation_frame(self) -> int:
+        """The frame TraceLift makes the keyframe from, counted from 0: the one chosen on
+        the timeline, or else frame 0. Always inside the shot."""
+        return min(max(self.chosen_keyframe_frame or 0, 0), max(self.frame_count - 1, 0))
 
     @property
     def matte(self) -> str:
@@ -165,16 +186,17 @@ class ClipPreflight(BaseModel):
 
     @property
     def missing(self) -> list[str]:
-        return self.missing_for(KeyframeSource.PATH_TRACED)
+        return self.missing_for(KeyframeSource.IMAGE_LORA)
 
     def missing_for(self, keyframe_source: KeyframeSource) -> list[str]:
-        """What stops the shot from being sent. A keyframe made by the image model
-        needs no path-traced keyframe from the user."""
-        skip = set() if keyframe_source is KeyframeSource.PATH_TRACED else {KEYFRAME_CHECK}
+        """What stops the shot from being sent. The user's own path-traced still is only
+        needed when it was chosen as the keyframe; otherwise TraceLift makes one."""
+        own_still = keyframe_source is KeyframeSource.PATH_TRACED
         return [
             check.label
             for check in self.checks
-            if check.status is InputStatus.MISSING and check.key not in skip
+            if check.status is InputStatus.MISSING
+            or (own_still and check.key == KEYFRAME_CHECK and check.status is InputStatus.OPTIONAL)
         ]
 
 
@@ -186,6 +208,7 @@ class ClipInputs(BaseModel):
     camera_track_path: str | None = None
     keyframe_path: str | None = None
     keyframe_frame: int | None = Field(default=None, ge=0)
+    chosen_keyframe_frame: int | None = Field(default=None, ge=0)
 
 
 # ------------------------------------------------------------------ pipeline artefacts
@@ -213,6 +236,9 @@ class Keyframe(BaseModel):
     path: str
     frame_index: int
     source: KeyframeSource
+    # How long the keyframe model worked on it: the model's own figure when it gives one,
+    # else the time the whole call took. None for a still the user gave.
+    generation_seconds: float | None = None
 
 
 class OutputSpec(BaseModel):
@@ -226,6 +252,8 @@ class OutputSpec(BaseModel):
     colourspace: str
     codec: str
     bit_depth: int
+    # How long the model itself worked on the clip, when it says so. Not a delivery check.
+    generation_seconds: float | None = None
 
 
 # ------------------------------------------------------------------------------- jobs
@@ -234,7 +262,7 @@ class OutputSpec(BaseModel):
 class JobOptions(BaseModel):
     """What the producer chose in the panel before confirming."""
 
-    keyframe_source: KeyframeSource = KeyframeSource.PATH_TRACED
+    keyframe_source: KeyframeSource = KeyframeSource.IMAGE_LORA
     lighting: LightingMode = LightingMode.KEEP
     time_of_day: TimeOfDay | None = None  # only when the lighting is changed
     # Optional stage: an AI model relights the foreground to match the new background.
@@ -308,6 +336,9 @@ class Job(BaseModel):
     stages: list[StageRun]
     worker_id: str | None = None
     qc_checks: list[QcCheck] = Field(default_factory=list)
+    # The keyframe this job uses, once it is made, and a URL when a browser can show it.
+    keyframe: Keyframe | None = None
+    keyframe_url: str | None = None
     output: OutputSpec | None = None
     quality: QualityScore | None = None
     attention: Attention = Attention.IN_PROGRESS
@@ -317,6 +348,7 @@ class Job(BaseModel):
     created_at: datetime = Field(default_factory=utc_now)
     started_at: datetime | None = None
     last_progress_at: datetime | None = None
+    paused_at: datetime | None = None  # set while the job waits for a person
     finished_at: datetime | None = None
 
     def stage(self, key: StageKey) -> StageRun:

@@ -1,0 +1,235 @@
+/* ---- The three steps of a shot, and the keyframe decision ---- */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--text-faint);
+}
+
+.strip li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.strip li + li::before {
+  content: "";
+  width: 22px;
+  height: 1px;
+  background: var(--border);
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.done {
+  color: var(--text-muted);
+}
+
+.done .dot {
+  border-color: var(--state-approved);
+  color: var(--state-approved);
+}
+
+.now {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.now .dot {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.failed .dot {
+  border-color: var(--state-failed);
+  color: var(--state-failed);
+}
+
+.decision {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 0;
+}
+
+/* The room left for the two pictures. They take the largest size that fits side by side. */
+.pairFit {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 180px;
+  container-type: size;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  width: min(100cqw, calc(100cqh * 32 / 9 + var(--space-3)));
+}
+
+.pair.single {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100cqw, calc(100cqh * 16 / 9));
+}
+
+/* In a panel that scrolls there is no fixed room to fill: the pictures take the panel's
+   width and the box is as tall as its content, so nothing is drawn over what follows. */
+.decision.flow,
+.decision.flow .pairFit {
+  flex: none;
+}
+
+.decision.flow .pairFit {
+  min-height: 0;
+  container-type: inline-size;
+}
+
+.decision.flow .pair,
+.decision.flow .pair.single {
+  width: 100%;
+}
+
+.picture {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: #000;
+}
+
+.picture.chosen {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.picture img,
+.picture > div,
+.picture svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.picture figcaption {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.noPicture {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.question > div:first-child {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.question h3 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.question p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.error {
+  margin: 0;
+  color: var(--state-failed);
+  font-size: var(--text-sm);
+}
+
+.hiddenInput {
+  display: none;
+}
+
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Stacked page (see timeline.module.css): the pictures take the full width. */
+@media (max-width: 1100px) {
+  .decision,
+  .pairFit {
+    flex: none;
+  }
+
+  .pairFit {
+    min-height: 0;
+    container-type: inline-size;
+  }
+
+  .pair,
+  .pair.single {
+    width: 100%;
+  }
+}
+
+@media (max-width: 700px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

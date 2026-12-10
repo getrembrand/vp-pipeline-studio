@@ -27,14 +27,31 @@ export const VIEW_OPTIONS: ViewOption[] = [
     caption: "V1: filmed foreground over the Lumen background.",
   },
   {
+    mode: "lumen",
+    label: "Lumen",
+    caption: "Real-time background render. Fast, approximate light.",
+  },
+  {
     mode: "plate",
     label: "Foreground",
     caption: "The filmed foreground on green, before any background.",
   },
   {
-    mode: "lumen",
-    label: "Lumen",
-    caption: "Real-time background render. Fast, approximate light.",
+    mode: "matte",
+    label: "Matte",
+    caption: "White marks the filmed foreground to keep.",
+  },
+  {
+    mode: "keyframe",
+    label: "AI Keyframe",
+    caption: "One physically correct frame: the look to copy.",
+    producedBy: "keyframe",
+  },
+  {
+    mode: "result",
+    label: "AI background",
+    caption: "Model output: the keyframe's look on every frame.",
+    producedBy: "propagate",
   },
   {
     mode: "depth",
@@ -45,23 +62,6 @@ export const VIEW_OPTIONS: ViewOption[] = [
     mode: "normals",
     label: "Normals",
     caption: "G-buffer: which way each surface faces.",
-  },
-  {
-    mode: "matte",
-    label: "Matte",
-    caption: "White marks the filmed foreground to keep.",
-  },
-  {
-    mode: "keyframe",
-    label: "Keyframe",
-    caption: "One physically correct frame: the look to copy.",
-    producedBy: "keyframe",
-  },
-  {
-    mode: "result",
-    label: "AI background",
-    caption: "Model output: the keyframe's look on every frame.",
-    producedBy: "propagate",
   },
 ];
 

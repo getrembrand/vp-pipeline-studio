@@ -124,6 +124,33 @@
   vertical-align: middle;
 }
 
+/* Delivery checks sit in narrow panels. Fixed columns keep the pass mark inside the panel
+   and give the two values equal room; a value that is still too long breaks. */
+.qcTable {
+  table-layout: fixed;
+}
+
+.qcTable th,
+.qcTable td {
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+}
+
+.qcTable th:first-child {
+  width: 27%;
+}
+
+.qcTable th:last-child,
+.qcTable td:last-child {
+  width: 26px;
+  padding-left: 0;
+}
+
+.qcTable td:nth-child(2),
+.qcTable td:nth-child(3) {
+  overflow-wrap: anywhere;
+}
+
 .table tr:last-child td {
   border-bottom: 0;
 }

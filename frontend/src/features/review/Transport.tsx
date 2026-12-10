@@ -88,7 +88,7 @@ export function Transport({
       />
 
       <span className={`mono ${styles.readout}`}>
-        {String(frame + 1).padStart(digits, "0")} / {frameCount}
+        {String(frame).padStart(digits, "0")} / {frameCount - 1}
         <span className={styles.muted}>
           {framesToTimecode(startFrame + frame, fps)}
         </span>

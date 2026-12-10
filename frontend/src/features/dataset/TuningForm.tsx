@@ -25,19 +25,26 @@ export function TuningForm({ pair, pattern }: TuningFormProps) {
 
   const saved = pair.lighting.ratio_stops;
   const [ratio, setRatio] = useState(saved ?? pair.lighting.lumen_ratio_stops);
-  const [materialsChecked, setMaterialsChecked] = useState(pair.materials_checked);
+  const [materialsChecked, setMaterialsChecked] = useState(
+    pair.materials_checked,
+  );
 
   const dirty = ratio !== saved || materialsChecked !== pair.materials_checked;
   const busy = tune.isPending || applyPattern.isPending || submit.isPending;
   const light = splitLuminance(pair.lighting.luminance, ratio);
 
   const save = () =>
-    tune.mutate({ pairId: pair.id, ratio_stops: ratio, materials_checked: materialsChecked });
+    tune.mutate({
+      pairId: pair.id,
+      ratio_stops: ratio,
+      materials_checked: materialsChecked,
+    });
 
   const usePattern = () =>
     applyPattern.mutate(pair.id, {
       onSuccess: () => {
-        if (pattern?.mean_ratio_stops != null) setRatio(pattern.mean_ratio_stops);
+        if (pattern?.mean_ratio_stops != null)
+          setRatio(pattern.mean_ratio_stops);
       },
     });
 
@@ -62,8 +69,8 @@ export function TuningForm({ pair, pattern }: TuningFormProps) {
           onChange={(event) => setRatio(Number(event.target.value))}
         />
         <small>
-          Tuned for Lumen at {formatStops(pair.lighting.lumen_ratio_stops)}. Overall luminance
-          stays at {pair.lighting.luminance}.
+          Tuned for Lumen at {formatStops(pair.lighting.lumen_ratio_stops)}.
+          Overall luminance stays at {pair.lighting.luminance}.
         </small>
       </label>
 
@@ -88,14 +95,20 @@ export function TuningForm({ pair, pattern }: TuningFormProps) {
       </label>
 
       {pair.ratio_from_pattern && !dirty && (
-        <p className={styles.hint}>This ratio was filled in from the accepted pairs.</p>
+        <p className={styles.hint}>
+          This ratio was filled in from the accepted pairs.
+        </p>
       )}
 
       <div className={styles.formActions}>
         <Button
           onClick={usePattern}
           disabled={!pattern?.reliable || busy}
-          title={pattern?.reliable ? undefined : "No reliable pattern for this sky yet"}
+          title={
+            pattern?.reliable
+              ? undefined
+              : "No reliable pattern for this sky yet"
+          }
         >
           <Wand2 size={14} /> Use pattern
         </Button>

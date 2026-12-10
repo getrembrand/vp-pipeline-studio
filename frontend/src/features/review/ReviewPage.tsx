@@ -210,7 +210,7 @@ export function ReviewPage() {
                 "Keyframe",
                 job.options.keyframe_source === "path_traced"
                   ? "Path-traced"
-                  : "Image model",
+                  : "TraceLift",
               ],
               ["Job", <Link to={`/jobs/${job.id}`}>Open job detail</Link>],
             ]}

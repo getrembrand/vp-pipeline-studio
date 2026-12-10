@@ -41,7 +41,11 @@ async def known_takes(service: PackageServiceDep) -> list[str]:
 
 @router.get("/proxy/{relative_path:path}")
 async def proxy(relative_path: str, service: PackageServiceDep) -> FileResponse:
-    return FileResponse(await service.proxy_file(relative_path))
+    # A web copy's address carries the time it was made, so the browser may keep it.
+    return FileResponse(
+        await service.proxy_file(relative_path),
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
 
 
 @router.get("/media/{relative_path:path}")

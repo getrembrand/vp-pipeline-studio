@@ -1,0 +1,159 @@
+# VP Pipeline Studio on GKE, split over three pods (cluster rembrand-ai-cluster1a).
+# NOT IN USE: it needs about 120 GB on shared storage that every pod mounts, and the
+# team volumes were full in December 2026. The setup in use is vp-studio.yaml (one pod).
+#
+#   vp-studio-web          CPU pod, always on: the website (Caddy, port 8080) and the API
+#   vp-studio-keyframe     A100 80GB pod (flex-start): the keyframe model, port 8765
+#   vp-studio-propagation  A100 80GB pod (flex-start): the propagation model, port 8766
+#
+# All three mount the shared NFS volume `diffusion` at /home/ahmed (sub-folder
+# vp-studio/home/ahmed): the code, the models' environments, the base models and the
+# shots, laid out exactly as on the old POC machine. Each model has its own GPU, so the two
+# never wait for each other.
+#
+#   kubectl apply -f tools/gke/vp-studio.yaml
+#   kubectl port-forward svc/vp-studio-web 5273:8080      # then http://localhost:5273
+#   kubectl scale deploy/vp-studio-keyframe deploy/vp-studio-propagation --replicas=0  # stop the GPUs
+#   kubectl scale deploy/vp-studio-keyframe deploy/vp-studio-propagation --replicas=1  # start them
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vp-studio-web
+  labels: {app: vp-studio-web, app.kubernetes.io/part-of: vp-studio}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: vp-studio-web}}
+  template:
+    metadata:
+      labels: {app: vp-studio-web, app.kubernetes.io/part-of: vp-studio}
+    spec:
+      nodeSelector:
+        cloud.google.com/gke-nodepool: cpu-nodes
+      containers:
+        - name: web
+          image: us-central1-docker.pkg.dev/rembrand-ai/rembrand-repo/research-cuda12:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/home/ahmed/workspace/vp-pipeline-studio/tools/gke/start_web.sh"]
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /api/system, port: 8080}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: "2", memory: 8Gi}
+            limits: {cpu: "6", memory: 24Gi}
+          volumeMounts:
+            - {name: nfs, mountPath: /home/ahmed, subPath: vp-studio/home/ahmed}
+      volumes:
+        - name: nfs
+          persistentVolumeClaim: {claimName: diffusion}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vp-studio-web
+  labels: {app.kubernetes.io/part-of: vp-studio}
+spec:
+  selector: {app: vp-studio-web}
+  ports: [{name: http, port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vp-studio-keyframe
+  labels: {app: vp-studio-keyframe, app.kubernetes.io/part-of: vp-studio}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: vp-studio-keyframe}}
+  template:
+    metadata:
+      labels: {app: vp-studio-keyframe, app.kubernetes.io/part-of: vp-studio}
+    spec:
+      nodeSelector:
+        cloud.google.com/gke-nodepool: gpu-nodes-a100-80gb-flex
+        cloud.google.com/gke-flex-start: "true"
+      containers:
+        - name: keyframe
+          image: us-central1-docker.pkg.dev/rembrand-ai/rembrand-repo/research-cuda12:latest
+          imagePullPolicy: IfNotPresent
+          workingDir: /home/ahmed/workspace/vp-pipeline-studio
+          env: [{name: HOME, value: /home/ahmed}]
+          command: ["models/tracelift/env/bin/python", "tools/tracelift/serve.py",
+                    "--loras", "models/tracelift", "--models", "/home/ahmed/models",
+                    "--work", "var/tracelift_work", "--host", "0.0.0.0", "--port", "8765"]
+          ports: [{name: http, containerPort: 8765}]
+          readinessProbe:
+            httpGet: {path: /health, port: 8765}
+            periodSeconds: 10
+          resources:
+            limits: {cpu: "10", memory: 150Gi, nvidia.com/gpu: 1}
+          volumeMounts:
+            - {name: nfs, mountPath: /home/ahmed, subPath: vp-studio/home/ahmed}
+            - {name: dshm, mountPath: /dev/shm}
+      volumes:
+        - name: nfs
+          persistentVolumeClaim: {claimName: diffusion}
+        - name: dshm
+          emptyDir: {medium: Memory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vp-studio-keyframe
+  labels: {app.kubernetes.io/part-of: vp-studio}
+spec:
+  selector: {app: vp-studio-keyframe}
+  ports: [{name: http, port: 8765, targetPort: 8765}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vp-studio-propagation
+  labels: {app: vp-studio-propagation, app.kubernetes.io/part-of: vp-studio}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: vp-studio-propagation}}
+  template:
+    metadata:
+      labels: {app: vp-studio-propagation, app.kubernetes.io/part-of: vp-studio}
+    spec:
+      nodeSelector:
+        cloud.google.com/gke-nodepool: gpu-nodes-a100-80gb-flex
+        cloud.google.com/gke-flex-start: "true"
+      containers:
+        - name: propagation
+          image: us-central1-docker.pkg.dev/rembrand-ai/rembrand-repo/research-cuda12:latest
+          imagePullPolicy: IfNotPresent
+          workingDir: /home/ahmed/workspace/vp-pipeline-studio
+          env: [{name: HOME, value: /home/ahmed}]
+          command: ["models/ripple/env/bin/python", "tools/ripple/serve.py",
+                    "--lora", "models/ripple/lora/LTX25_Ripple_v11.safetensors",
+                    "--models", "/home/ahmed/models",
+                    "--work", "/home/ahmed/workspace/vp-pipeline-studio/var/ripple_work",
+                    "--host", "0.0.0.0", "--port", "8766"]
+          ports: [{name: http, containerPort: 8766}]
+          readinessProbe:
+            httpGet: {path: /health, port: 8766}
+            periodSeconds: 10
+          resources:
+            limits: {cpu: "10", memory: 150Gi, nvidia.com/gpu: 1}
+          volumeMounts:
+            - {name: nfs, mountPath: /home/ahmed, subPath: vp-studio/home/ahmed}
+            - {name: dshm, mountPath: /dev/shm}
+      volumes:
+        - name: nfs
+          persistentVolumeClaim: {claimName: diffusion}
+        - name: dshm
+          emptyDir: {medium: Memory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vp-studio-propagation
+  labels: {app.kubernetes.io/part-of: vp-studio}
+spec:
+  selector: {app: vp-studio-propagation}
+  ports: [{name: http, port: 8766, targetPort: 8766}]

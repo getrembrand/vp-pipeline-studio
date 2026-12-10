@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { type KeyboardEvent, useRef, useState } from "react";
 
 import type { Clip, KeyframeSource } from "@/api/types";
@@ -85,46 +86,49 @@ export function CompareViewer({
       onKeyDown={onKeyDown}
       tabIndex={video ? 0 : undefined}
     >
-      <div className={styles.compare}>
-        {layer("comp_v2", rightVideo)}
-        <div
-          className={styles.layerClip}
-          style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
-        >
-          {layer(leftPass, leftVideo)}
+      <div className={clsx(styles.playerInner, video && styles.withTransport)}>
+        <div className={styles.compare}>
+          {layer("comp_v2", rightVideo)}
+          <div
+            className={styles.layerClip}
+            style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
+          >
+            {layer(leftPass, leftVideo)}
+          </div>
+
+          <span className={styles.tagLeft}>{leftLabel}</span>
+          <span className={styles.tagRight}>{rightLabel}</span>
+          <div
+            className={styles.handle}
+            style={{ left: `${split}%` }}
+            aria-hidden
+          />
+
+          <input
+            className={styles.slider}
+            type="range"
+            min={0}
+            max={100}
+            value={split}
+            onChange={(event) => setSplit(Number(event.target.value))}
+            onKeyDown={(event) => {
+              // Arrow keys step frames when there is video; the wipe is then mouse-only.
+              if (video && event.key.startsWith("Arrow"))
+                event.preventDefault();
+            }}
+            aria-label={`Wipe between ${leftLabel} and ${rightLabel}`}
+          />
         </div>
 
-        <span className={styles.tagLeft}>{leftLabel}</span>
-        <span className={styles.tagRight}>{rightLabel}</span>
-        <div
-          className={styles.handle}
-          style={{ left: `${split}%` }}
-          aria-hidden
-        />
-
-        <input
-          className={styles.slider}
-          type="range"
-          min={0}
-          max={100}
-          value={split}
-          onChange={(event) => setSplit(Number(event.target.value))}
-          onKeyDown={(event) => {
-            // Arrow keys step frames when there is video; the wipe is then mouse-only.
-            if (video && event.key.startsWith("Arrow")) event.preventDefault();
-          }}
-          aria-label={`Wipe between ${leftLabel} and ${rightLabel}`}
-        />
+        {video && (
+          <Transport
+            playback={playback}
+            startFrame={clip.start_frame}
+            frameCount={clip.frame_count}
+            fps={fps}
+          />
+        )}
       </div>
-
-      {video && (
-        <Transport
-          playback={playback}
-          startFrame={clip.start_frame}
-          frameCount={clip.frame_count}
-          fps={fps}
-        />
-      )}
     </div>
   );
 }

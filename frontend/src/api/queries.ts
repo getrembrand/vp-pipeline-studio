@@ -7,6 +7,7 @@ import { toast } from "@/lib/toastStore";
 import { api } from "./endpoints";
 import type {
   ClipInputs,
+  Timeline,
   ReviewRequest,
   SubmitJobsRequest,
   TunePairRequest,
@@ -97,6 +98,30 @@ export const useImportKeyframe = () =>
 
 export const useRemoveKeyframe = () => useKeyframeChange(api.removeKeyframe);
 
+/** Choose, on the timeline, the frame a shot's keyframe is generated from. */
+export const useChooseKeyframeFrame = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { clipId: string; frameIndex: number }) =>
+      api.chooseKeyframeFrame(input.clipId, input.frameIndex),
+    onSuccess: (clip) => {
+      // Put the new frame on screen at once, then read the timeline again.
+      queryClient.setQueryData<Timeline>(
+        queryKeys.timeline,
+        (timeline) =>
+          timeline && {
+            ...timeline,
+            clips: timeline.clips.map((item) =>
+              item.id === clip.id ? clip : item,
+            ),
+          },
+      );
+      void queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+};
+
 export const useInspectFolder = () =>
   useMutation({ mutationFn: api.inspectFolder });
 
@@ -137,6 +162,35 @@ export const useSubmitJobs = () =>
       toast.info(
         `${jobs.length} ${jobs.length === 1 ? "shot" : "shots"} sent to the pipeline.`,
       ),
+  });
+
+export const usePropagateJob = () =>
+  useMutation({ mutationFn: api.propagateJob });
+
+export const useReplaceJobKeyframe = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      jobId,
+      file,
+      frameIndex,
+    }: {
+      jobId: string;
+      file: File;
+      frameIndex?: number;
+    }) => api.replaceJobKeyframe(jobId, file, frameIndex),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.preflight });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.timeline });
+    },
+  });
+};
+
+export const useRelightForeground = () =>
+  useMutation({
+    mutationFn: api.relightForeground,
+    onSuccess: (job) =>
+      toast.info(`Relighting the foreground of ${job.clip_name}.`),
   });
 
 export const useCancelJob = () => useMutation({ mutationFn: api.cancelJob });
@@ -189,7 +243,9 @@ export const useResetDemo = () => {
     mutationFn: api.resetDemo,
     onSuccess: () => {
       void queryClient.invalidateQueries();
-      toast.info("Demo reset to its starting state.");
+      toast.info(
+        "Changes reset. The shots are as they were when first opened.",
+      );
     },
   });
 };

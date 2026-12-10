@@ -6,6 +6,7 @@ import { Panel } from "@/components/ui";
 import { CLIP_STATUS } from "@/lib/status";
 import { framesToTimecode } from "@/lib/timecode";
 
+import { KeyframeTrack } from "./KeyframeTrack";
 import styles from "./timeline.module.css";
 
 const RULER_STEP_SECONDS = 5;
@@ -85,6 +86,19 @@ export function TimelineTracks({
             </span>
           ))}
         </div>
+
+        <div className={styles.trackLabel}>
+          <strong>KF</strong> Keyframe
+        </div>
+        <KeyframeTrack
+          clips={clips}
+          fps={fps}
+          selectedClipId={selectedClipId}
+          onSelect={onSelect}
+          place={(clip) =>
+            placement(clip.start_frame, clip.frame_count, origin, total)
+          }
+        />
 
         <div className={styles.trackLabel}>
           <strong>V2</strong> Results

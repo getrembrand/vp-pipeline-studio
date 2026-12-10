@@ -1,0 +1,5 @@
+{
+  "_about": "Which per-scene LoRA TraceLift uses for a shot. The key is the shot's set (the Lumen map in shot.json or the Unreal render info); the value is a file in loras/. A shot whose set is not listed here cannot get a generated keyframe.",
+  "DS_BPJS_L01_Day_Lumen": "Bekasi_20261123_step3000.safetensors",
+  "BPJS_EPS1_Lumen": "Bekasi_20261123_step3000.safetensors"
+}

@@ -46,7 +46,12 @@ class PackageService:
 
     def sample_path(self) -> str | None:
         """The sample folder shipped with the app, if it has been built."""
-        return str(self._sample_dir) if (self._sample_dir / "shots").is_dir() else None
+        if not self._sample_dir.is_dir():
+            return None
+        has_shots = (self._sample_dir / "shots").is_dir() or any(
+            (path / "plate").is_dir() for path in self._sample_dir.iterdir() if path.is_dir()
+        )
+        return str(self._sample_dir) if has_shots else None
 
     def inspect(self, folder: str) -> PackagePreview:
         return self._preview(self._read(folder))
@@ -64,6 +69,15 @@ class PackageService:
         self._notifier.reset()
         return self._preview(package)
 
+    async def reopen(self) -> bool:
+        """Read the open folder again, so its shots are as they were right after it was
+        opened: no jobs, no marks, no results. False when no folder is open."""
+        timeline = await self._resolve.get_timeline()
+        if timeline.package_root is None:
+            return False
+        await self.load(timeline.package_root)
+        return True
+
     async def known_takes(self) -> list[str]:
         """Unreal takes the user can pick from when a shot has none."""
         timeline = await self._resolve.get_timeline()
@@ -78,7 +92,10 @@ class PackageService:
             raise NotFoundError("No shot folder is open.")
         root = Path(timeline.package_root)
         target = (root / relative_path).resolve()
-        if not target.is_relative_to(root) or not target.is_file():
+        # A shot folder may be a link to where the shot really lives, so that place counts too.
+        allowed = [root, *(child.resolve() for child in root.iterdir() if child.is_dir())]
+        inside = any(target.is_relative_to(folder) for folder in allowed)
+        if not inside or not target.is_file():
             raise NotFoundError(f"'{relative_path}' is not a file in the open shot folder.")
         return target
 

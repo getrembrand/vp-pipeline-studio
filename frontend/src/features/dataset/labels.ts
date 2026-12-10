@@ -8,7 +8,10 @@ export const CLOUD_COVER: Record<CloudCover, string> = {
   overcast: "Overcast",
 };
 
-export const ATMOSPHERE: Record<Atmosphere, string> = { clear: "Clear", hazy: "Hazy" };
+export const ATMOSPHERE: Record<Atmosphere, string> = {
+  clear: "Clear",
+  hazy: "Hazy",
+};
 
 /** Source names as written in Whisper's document. */
 export const FOOTAGE_SOURCE: Record<FootageSource, string> = {

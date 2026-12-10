@@ -10,7 +10,12 @@ import { PairDetail } from "./PairDetail";
 import { PairTable } from "./PairTable";
 import { PatternTable } from "./PatternTable";
 
-const STATUS_ORDER: PairStatus[] = ["awaiting_gate", "needs_tuning", "rejected", "accepted"];
+const STATUS_ORDER: PairStatus[] = [
+  "awaiting_gate",
+  "needs_tuning",
+  "rejected",
+  "accepted",
+];
 
 /** Pairs that need someone's attention come first. */
 function byUrgency(pairs: TrainingPair[]): TrainingPair[] {
@@ -35,16 +40,17 @@ export function DatasetPage() {
   const pattern = dataset.patterns.find(
     (candidate) => candidate.cloud_cover === selected?.lighting.cloud_cover,
   );
-  const count = (status: PairStatus) => pairs.filter((pair) => pair.status === status).length;
+  const count = (status: PairStatus) =>
+    pairs.filter((pair) => pair.status === status).length;
 
   return (
     <div className={styles.page}>
       <header className={styles.intro}>
         <h1>Training data</h1>
         <p>
-          The model learns from pairs: a real-time Lumen background as the input and a Pathtrace
-          render of the same frames as the target. Each pair is re-tuned by hand and passes a
-          human gate before it goes into training.
+          The model learns from pairs: a real-time Lumen background as the input
+          and a Pathtrace render of the same frames as the target. Each pair is
+          re-tuned by hand and passes a human gate before it goes into training.
         </p>
       </header>
 
@@ -54,14 +60,21 @@ export function DatasetPage() {
           <span className={styles.tileValue}>
             {dataset.accepted} of {dataset.target}
           </span>
-          <ProgressBar value={dataset.accepted / dataset.target} color="var(--state-approved)" />
+          <ProgressBar
+            value={dataset.accepted / dataset.target}
+            color="var(--state-approved)"
+          />
         </li>
-        {(["awaiting_gate", "needs_tuning", "rejected"] as const).map((status) => (
-          <li key={status} className={styles.tile}>
-            <span className={styles.tileLabel}>{PAIR_STATUS[status].label}</span>
-            <span className={styles.tileValue}>{count(status)}</span>
-          </li>
-        ))}
+        {(["awaiting_gate", "needs_tuning", "rejected"] as const).map(
+          (status) => (
+            <li key={status} className={styles.tile}>
+              <span className={styles.tileLabel}>
+                {PAIR_STATUS[status].label}
+              </span>
+              <span className={styles.tileValue}>{count(status)}</span>
+            </li>
+          ),
+        )}
       </ul>
 
       <div className={styles.columns}>
@@ -76,8 +89,9 @@ export function DatasetPage() {
           <Panel title="Is there a pattern in the light ratios?" flush>
             <PatternTable patterns={dataset.patterns} />
             <p className={styles.footnote}>
-              A pattern needs three accepted pairs within half a stop. Once one exists, the ratio
-              can be filled in automatically. Whether real scenes show a pattern is still open.
+              A pattern needs three accepted pairs within half a stop. Once one
+              exists, the ratio can be filled in automatically. Whether real
+              scenes show a pattern is still open.
             </p>
           </Panel>
         </div>
